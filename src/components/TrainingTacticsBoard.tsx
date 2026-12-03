@@ -168,7 +168,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     return () => {
       cancelled = true;
     };
-  }, [activityId, players, activityType, keeperPlayerId, initialPlayerCount]);
+  }, [activityId, players, activityType, keeperPlayerId]);
 
   async function save(nextPositions: Position[], nextPlayerCount = playerCount) {
     setSaving(true);
