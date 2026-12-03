@@ -1,6 +1,5 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 import SwipeToDelete from "@/components/SwipeToDelete";
 
 export const dynamic = "force-dynamic";
@@ -48,35 +47,6 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
       <div className="app-container max-w-4xl">
 
         {/* HEADER */}
-        <header className="flex items-center justify-between gap-4">
-          <TeamBadge />
-
-          <Link
-            href="/"
-            className="
-              inline-flex
-              items-center
-              gap-2
-              rounded-xl
-              bg-[#16803c]
-              px-4
-              py-2.5
-              text-sm
-              font-bold
-              text-white
-              shadow-sm
-              transition
-              hover:bg-[#116631]
-              active:translate-y-px
-            "
-          >
-            <span aria-hidden="true" className="text-base leading-none">
-              ⌂
-            </span>
-
-            <span>Home</span>
-          </Link>
-        </header>
 
         {/* PAGINA-TITEL */}
         <section className="mt-10">
