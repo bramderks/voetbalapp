@@ -18,6 +18,7 @@ function dateLabel(value: string) {
 export default function TeamDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const teamId = Number(id);
+  useEffect(() => { if (Number.isInteger(teamId) && teamId > 0) { window.localStorage.setItem("voetbalapp-team-id", String(teamId)); } }, [teamId]);
   const [team, setTeam] = useState<Team | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
