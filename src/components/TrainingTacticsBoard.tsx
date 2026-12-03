@@ -37,8 +37,8 @@ function findKeeper(players: Player[]) {
   return players.find((player) => player.name.trim().toLowerCase() === "romy") ?? null;
 }
 
-function formationPositions(players: Player[], playerCount: number): Position[] {
-  const keeper = findKeeper(players);
+function formationPositions(players: Player[], playerCount: number, keeperPlayerId?: number | null): Position[] {
+  const keeper = keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null;
   const outfield = players.filter((player) => player.id !== keeper?.id);
   const startersNeeded = Math.max(0, playerCount - (keeper ? 1 : 0));
   const starters = outfield.slice(0, startersNeeded);
@@ -71,7 +71,7 @@ function formationPositions(players: Player[], playerCount: number): Position[] 
   return result;
 }
 
-function reconcilePositions(players: Player[], saved: Position[], playerCount: number) {
+function reconcilePositions(players: Player[], saved: Position[], playerCount: number, keeperPlayerId?: number | null) {
   const playerIds = new Set(players.map((player) => player.id));
   const byId = new Map(saved.filter((position) => playerIds.has(position.playerId)).map((position) => [position.playerId, position]));
 
@@ -81,7 +81,7 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
     }
   }
 
-  const keeper = findKeeper(players);
+  const keeper = keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null;
   if (keeper) {
     const keeperPosition = byId.get(keeper.id)!;
     keeperPosition.zone = "FIELD";
@@ -127,19 +127,20 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
   return Array.from(byId.values());
 }
 
-export default function TrainingTacticsBoard({ activityId, players }: { activityId: number; players: Player[] }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
   const [playerCount, setPlayerCount] = useState(8);
-  const [positions, setPositions] = useState<Position[]>(() => formationPositions(players, 8));
+  const [positions, setPositions] = useState<Position[]>(() => formationPositions(players, 8, keeperPlayerId));
   const [drag, setDrag] = useState<DragState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const playerMap = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
-  const keeper = useMemo(() => findKeeper(players), [players]);
+  const keeper = useMemo(() => keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null, [players, keeperPlayerId]);
+  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics` : apiBase;
 
   useEffect(() => {
     let cancelled = false;
@@ -152,11 +153,11 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
         if (cancelled) return;
         const count = Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
-        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count));
+        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId));
       } catch (error) {
         console.error(error);
         if (!cancelled) {
-          setPositions(formationPositions(players, 8));
+          setPositions(formationPositions(players, 8, keeperPlayerId));
           setMessage(error instanceof Error ? error.message : "Tactiek kon niet worden geladen.");
         }
       } finally {
@@ -190,14 +191,14 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
   }
 
   function updateCount(value: number) {
-    const next = reconcilePositions(players, positions, value);
+    const next = reconcilePositions(players, positions, value, keeperPlayerId);
     setPlayerCount(value);
     setPositions(next);
     void save(next, value);
   }
 
   function resetFormation() {
-    const next = formationPositions(players, playerCount);
+    const next = formationPositions(players, playerCount, keeperPlayerId);
     setPositions(next);
     void save(next, playerCount);
   }
