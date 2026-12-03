@@ -3,7 +3,6 @@
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import TeamBadge from "@/components/TeamBadge";
 import TrainingLockControl from "@/components/TrainingLockControl";
 import TrainingTacticsBoard from "@/components/TrainingTacticsBoard";
 
@@ -183,10 +182,6 @@ export default function TrainingDetail({
       <main className="app-page">
         <div className="app-container">
           <div className="mx-auto max-w-5xl">
-            <header className="flex items-center justify-between gap-4">
-              <Link href="/" className="transition hover:opacity-80"><TeamBadge /></Link>
-              <Link href="/" className="app-button app-button-primary"><span className="mr-2">⌂</span>Home</Link>
-            </header>
             <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-6">
               <p className="font-semibold text-red-700">{error ?? "Training niet gevonden."}</p>
             </div>
@@ -201,10 +196,6 @@ export default function TrainingDetail({
     <main className="app-page">
       <div className="app-container">
         <div className="mx-auto max-w-5xl">
-          <header className="flex items-center justify-between gap-4">
-            <Link href="/" className="transition hover:opacity-80"><TeamBadge /></Link>
-            <Link href="/" className="app-button app-button-primary"><span className="mr-2">⌂</span>Home</Link>
-          </header>
 
           <section className="mt-10">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
