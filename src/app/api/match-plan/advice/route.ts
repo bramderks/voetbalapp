@@ -12,12 +12,10 @@ export async function POST(request:Request) {
     const players=await prisma.player.findMany({where:{teamId:match.teamId},select:{id:true,name:true,strengths:true,developmentPoints:true}});
     const selected=new Set<number>([...(Array.isArray(body.starters)?body.starters:[]),...(Array.isArray(body.substitutes)?body.substitutes:[])]);
     const relevant=players.filter(p=>selected.has(p.id));
-    const key=process.env.AI_GATEWAY_API_KEY;
-    const openAiKey=process.env.OPENAI_API_KEY;
-    if(!key&&!openAiKey)return NextResponse.json({error:"AI is nog niet gekoppeld. Voeg AI_GATEWAY_API_KEY of OPENAI_API_KEY toe aan de Vercel-omgevingsvariabelen om wedstrijdadvies te activeren."},{status:503});
-    const gateway=Boolean(key);
-    const endpoint=gateway?"https://ai-gateway.vercel.sh/v1/chat/completions":"https://api.openai.com/v1/chat/completions";
-    const model=process.env.AI_MODEL||(gateway?"openai/gpt-5.4-mini":"gpt-5.4-mini");
+    const key=process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_OIDC_TOKEN;
+    if(!key)return NextResponse.json({error:"AI Gateway-authenticatie ontbreekt in deze omgeving. Gebruik een Vercel-deployment of configureer AI_GATEWAY_API_KEY."},{status:503});
+    const endpoint="https://ai-gateway.vercel.sh/v1/chat/completions";
+    const model=process.env.AI_GATEWAY_MODEL ?? "openai/gpt-5.6-luna";
     const prompt=[
       "Je bent een ervaren jeugdvoetbaltrainer en assistent-coach. Schrijf in het Nederlands.",
       "Geef praktisch, positief en ontwikkelingsgericht wedstrijdadvies. De trainer beslist altijd zelf.",
@@ -26,7 +24,7 @@ export async function POST(request:Request) {
       "Geef een korte analyse, 3 concrete aandachtspunten, advies over wissels en speeltijd, en 1-2 ontwikkeltips. Als een veld leeg is, benoem dat niet als tekortkoming.",
       JSON.stringify({team:match.team.name,opponent:match.opponent,date:match.date,format:{halves:body.settings?.halves,minutesPerHalf:body.settings?.minutesPerHalf,onField:body.settings?.onField,intervalMinutes:body.settings?.intervalMinutes,priority:body.settings?.priority,minMinutes:body.settings?.minMinutes,maxMinutes:body.settings?.maxMinutes,rotateKeeper:body.settings?.rotateKeeper,keeperIds:body.settings?.keeperIds,fixedPairs:body.settings?.fixedPairs},starters:(body.starters??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean),substitutes:(body.substitutes??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean),schedule:body.schedule??[]})
     ].join("\n\n");
-    const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key??openAiKey}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:"Je bent een betrouwbare jeugdvoetbalassistent."},{role:"user",content:prompt}],temperature:0.2})});
+    const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:"Je bent een betrouwbare jeugdvoetbalassistent."},{role:"user",content:prompt}],temperature:0.2})});
     const data=await response.json();
     if(!response.ok){console.error("AI provider error",data);return NextResponse.json({error:"AI-advies is tijdelijk niet beschikbaar. Controleer de AI-sleutel en het ingestelde model."},{status:502});}
     const advice=data.choices?.[0]?.message?.content;
