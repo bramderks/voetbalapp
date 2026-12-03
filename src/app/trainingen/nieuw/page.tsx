@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 
 export default async function NieuweTrainingPage({ searchParams }: { searchParams: Promise<{ teamId?: string }> }) {
   const params = await searchParams;
@@ -89,25 +88,6 @@ export default async function NieuweTrainingPage({ searchParams }: { searchParam
         <div className="mx-auto max-w-2xl">
 
           {/* HEADER */}
-          <header className="flex items-center justify-between gap-4">
-            <Link
-              href="/"
-              aria-label="Naar Home"
-              className="transition hover:opacity-80"
-            >
-              <TeamBadge />
-            </Link>
-
-            <Link
-              href="/"
-              className="app-button app-button-primary"
-            >
-              <span aria-hidden="true" className="mr-2">
-                ⌂
-              </span>
-              Home
-            </Link>
-          </header>
 
           {/* TITEL */}
           <section className="mt-10">
