@@ -1,6 +1,5 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 import MatchRegistration from "@/components/MatchRegistration";
 import MatchScore from "@/components/MatchScore";
 
@@ -24,10 +23,6 @@ export default async function WedstrijdRegistrerenPage({ searchParams }: PagePro
     return (
       <main className="app-page">
         <div className="app-container max-w-4xl">
-          <header className="flex items-center justify-between gap-4">
-            <TeamBadge />
-            <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#16803c] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116631]"><span aria-hidden="true">⌂</span><span>Home</span></Link>
-          </header>
           <section className="app-card mt-10 p-6"><h1 className="text-xl font-bold text-[#17211b]">Wedstrijd registreren</h1><p className="mt-2 text-sm text-red-600">Geen geldige wedstrijd geselecteerd.</p></section>
         </div>
       </main>
@@ -47,10 +42,6 @@ export default async function WedstrijdRegistrerenPage({ searchParams }: PagePro
     return (
       <main className="app-page">
         <div className="app-container max-w-4xl">
-          <header className="flex items-center justify-between gap-4">
-            <TeamBadge />
-            <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#16803c] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116631]"><span aria-hidden="true">⌂</span><span>Home</span></Link>
-          </header>
           <section className="app-card mt-10 p-6"><h1 className="text-xl font-bold text-[#17211b]">Wedstrijd registreren</h1><p className="mt-2 text-sm text-red-600">Wedstrijd niet gevonden.</p></section>
         </div>
       </main>
@@ -67,10 +58,6 @@ export default async function WedstrijdRegistrerenPage({ searchParams }: PagePro
   return (
     <main className="app-page">
       <div className="app-container max-w-5xl">
-        <header className="flex items-center justify-between gap-4">
-          <TeamBadge />
-          <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#16803c] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116631] active:translate-y-px"><span aria-hidden="true">⌂</span><span>Home</span></Link>
-        </header>
 
         <section className="mt-10">
           <p className="text-sm font-bold uppercase tracking-widest text-[#16803c]">Wedstrijdregistratie</p>
