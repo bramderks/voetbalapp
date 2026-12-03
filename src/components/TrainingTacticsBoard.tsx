@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type Player = {
   id: number;
   name: string;
-  teamId: number;
+  teamId?: number;
 };
 
 type Zone = "FIELD" | "BENCH" | "POOL";
@@ -168,7 +168,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     return () => {
       cancelled = true;
     };
-  }, [activityId, players]);
+  }, [activityId, players, activityType, keeperPlayerId]);
 
   async function save(nextPositions: Position[], nextPlayerCount = playerCount) {
     setSaving(true);
