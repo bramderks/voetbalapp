@@ -206,7 +206,7 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
         {/* TERUG */}
         <div className="mt-8">
           <Link
-            href="/"
+            href={teamId ? `/team/${teamId}` : "/"}
             className="
               inline-flex
               w-full
