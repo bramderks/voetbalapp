@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import TeamBadge from "@/components/TeamBadge";
 import prisma from "@/lib/prisma";
 
 export default async function NieuweTrainingPage({ searchParams }: { searchParams: Promise<{ teamId?: string }> }) {
