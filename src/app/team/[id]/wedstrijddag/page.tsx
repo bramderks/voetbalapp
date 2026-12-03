@@ -32,7 +32,8 @@ function buildSchedule(players: Player[], starters: number[], settings: Settings
   let previous = starting;
   for (let minute = 0; minute < total; minute += interval) {
     if (minute > 0) {
-      const remaining = players.filter(p => (minutes.get(p.id) ?? 0) < settings.maxMinutes || previous.includes(p.id));
+      const eligible = players.filter(p => (minutes.get(p.id) ?? 0) < settings.maxMinutes);
+      const remaining = eligible.length >= count ? eligible : [...eligible, ...players.filter(p => previous.includes(p.id) && !eligible.some(e => e.id === p.id))];
       const ordered = [...remaining].sort((a, b) => {
         const am = minutes.get(a.id) ?? 0, bm = minutes.get(b.id) ?? 0;
         const minA = am < settings.minMinutes ? 10000 : 0, minB = bm < settings.minMinutes ? 10000 : 0;
@@ -127,9 +128,10 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
         setSubstitutes(Array.isArray(data.substitutes) ? data.substitutes : []);
         setKeeperPlayerId(data.keeperPlayerId ?? loaded.keeperIds?.[0] ?? null);
       } else {
-        const fieldCount = settings.onField;
-        setStarters(players.slice(0, fieldCount).map(p => p.id));
-        setSubstitutes(players.slice(fieldCount).map(p => p.id));
+        setSettings(initialSettings);
+        setStarters([]);
+        setSubstitutes([]);
+        setKeeperPlayerId(null);
         setSchedule([]);
       }
       setAdvice(data.advice ?? "");
