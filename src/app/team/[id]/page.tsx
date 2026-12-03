@@ -2,7 +2,6 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import TeamBadge from "@/components/TeamBadge";
 
 type Team = { id: number; name: string; season: string | null };
 type Activity = { id: number; date: string; startTime: string; endTime: string; type: "TRAINING" | "MATCH"; opponent?: string | null };
@@ -86,7 +85,7 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     <main className="app-page">
       <div className="app-container">
         <header className="flex items-center justify-between gap-4">
-          <Link href={`/team/${teamId}`} aria-label="Naar teamdashboard" className="transition hover:opacity-80"><TeamBadge /></Link>
+          <span className="text-sm font-semibold text-[var(--app-text-muted)]">Teamomgeving</span>
           <Link href="/" className="app-button app-button-secondary">Ander team kiezen</Link>
         </header>
         <section className="mt-8">
