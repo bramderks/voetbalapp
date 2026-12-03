@@ -151,6 +151,13 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     else setSubstitutes(old => [...old, playerId]);
     setSchedule([]);
   }
+  function changeFieldCount(count: number) {
+    const nextStarters = starters.slice(0, count);
+    const promoted = substitutes.slice(0, Math.max(0, count - nextStarters.length));
+    setStarters([...nextStarters, ...promoted]);
+    setSubstitutes(substitutes.filter(id => !promoted.includes(id)));
+    update("onField", count);
+  }
   function addPair() {
     const incoming = substitutes.find(id => !settings.fixedPairs.some(p => p.incoming === id));
     const outgoing = starters.find(id => !settings.fixedPairs.some(p => p.outgoing === id));
@@ -161,6 +168,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     if (starters.length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
     if (selectedIds.length < settings.onField) { setMessage("Selecteer voldoende spelers."); return; }
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
+    if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
     const result = buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
     setMessage("Wisselschema berekend. De uitkomst is reproduceerbaar en gebaseerd op de gekozen instellingen en spelersprofielen.");
@@ -219,7 +227,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       <section className="app-card mt-4 p-5"><h2 className="text-lg font-bold">2. Wedstrijdinstellingen</h2><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm font-semibold">Aantal helften<input className="app-input mt-2" type="number" min="1" max="4" value={settings.halves} onChange={e=>update("halves",Math.max(1,Math.min(4,Number(e.target.value))))}/></label>
         <label className="text-sm font-semibold">Minuten per helft<input className="app-input mt-2" type="number" min="5" max="60" value={settings.minutesPerHalf} onChange={e=>update("minutesPerHalf",Math.max(5,Math.min(60,Number(e.target.value))))}/></label>
-        <label className="text-sm font-semibold">Spelers op het veld<input className="app-input mt-2" type="number" min="1" max="11" value={settings.onField} onChange={e=>update("onField",Math.max(1,Math.min(11,Number(e.target.value))))}/></label>
+        <label className="text-sm font-semibold">Spelers op het veld<input className="app-input mt-2" type="number" min="1" max="11" value={settings.onField} onChange={e=>changeFieldCount(Math.max(1,Math.min(11,Number(e.target.value))))}/></label>
         <label className="text-sm font-semibold">Wisselen om de<input className="app-input mt-2" type="number" min="1" max="30" value={settings.intervalMinutes} onChange={e=>update("intervalMinutes",Math.max(1,Math.min(30,Number(e.target.value))))}/><span className="ml-1">minuten</span></label>
         <label className="text-sm font-semibold">Wedstrijddoel<select className="app-input mt-2" value={settings.priority} onChange={e=>update("priority",e.target.value as Settings["priority"])}><option value="balanced">Speeltijd verdelen</option><option value="strongest">Sterkste opstelling</option><option value="development">Spelersontwikkeling</option></select></label>
         <label className="text-sm font-semibold">Minimale speeltijd<input className="app-input mt-2" type="number" min="0" max={totalMinutes} value={settings.minMinutes} onChange={e=>update("minMinutes",Math.max(0,Number(e.target.value)))}/></label>
@@ -232,7 +240,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
         <div className="mt-4 space-y-3">{schedule.map((slot,index)=><article key={slot.minute} className="rounded-xl border border-[var(--app-border)] p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{slot.minute===0?"Start":`Minuut ${slot.minute}`}</p><span className="text-xs text-[var(--app-text-muted)]">Keeper: {slot.keeperId?playerName(slot.keeperId):"Niet ingesteld"}</span></div><div className="mt-2 grid gap-2 sm:grid-cols-2"><div><p className="mb-1 text-xs font-bold uppercase text-[var(--app-text-muted)]">Op het veld</p>{selectedPlayers.map(p=><label key={p.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={slot.onField.includes(p.id)} onChange={e=>updateSlot(index,p.id,e.target.checked)}/>{p.name}</label>)}</div><div className="rounded-lg bg-[var(--app-background)] p-3 text-sm"><p><strong>Eruit:</strong> {slot.outgoing.map(playerName).join(", ")||"—"}</p><p className="mt-1"><strong>Erin:</strong> {slot.incoming.map(playerName).join(", ")||"—"}</p></div></div></article>)}</div>
       </section>}
     </>}
-    {activeTab === "tactiek" && matchId && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? ""} onChange={e=>setKeeperPlayerId(e.target.value?Number(e.target.value):null)}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section><TrainingTacticsBoard key={matchId} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId}/></>}
+    {activeTab === "tactiek" && matchId && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? settings.keeperIds[0] ?? ""} onChange={e=>{const value=e.target.value?Number(e.target.value):null;setKeeperPlayerId(value);update("keeperIds",value?[value]:[]);}}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section><TrainingTacticsBoard key={matchId} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId ?? settings.keeperIds[0] ?? null} initialPlayerCount={settings.onField} onPlayerCountChange={changeFieldCount}/></>}
     {activeTab === "tactiek" && !matchId && <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Selecteer eerst een wedstrijd om de tactiek te openen.</div>}
     {activeTab === "advies" && <section className="app-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">AI-wedstrijdadvies</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Analyse van spelersprofielen, gekozen opstelling, wisselbeleid en wedstrijdinstellingen.</p></div><button onClick={getAdvice} disabled={adviceLoading || !matchId} className="app-button app-button-primary">{adviceLoading?"Advies maken...":"Genereer AI-advies"}</button></div>{advice?<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--app-background)] p-4 text-sm leading-6">{advice}</div>:<p className="mt-4 text-sm text-[var(--app-text-muted)]">Nog geen advies gegenereerd. Selecteer een wedstrijd en klik op Genereer AI-advies.</p>}<button onClick={save} disabled={!matchId || saving} className="app-button app-button-secondary mt-4">Advies en plan opslaan</button></section>}
   </div></main>;
