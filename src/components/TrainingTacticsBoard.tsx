@@ -267,7 +267,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
       target.benchSlot = null;
     } else if (targetZone === "BENCH") {
       if (keeper?.id === dragged) {
-        setMessage("Romy blijft als keeper op het veld.");
+        setMessage(`${keeper?.name ?? "De keeper"} blijft als keeper op het veld.`);
         setDrag(null);
         return;
       }
@@ -416,7 +416,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--app-text-muted)]">
-          <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-green-500" /> Romy = keeper</span>
+          <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-green-500" /> {keeper ? `${keeper.name} = keeper` : "Geen keeper ingesteld"}</span>
           <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-black" /> Veldspeler</span>
           <span>{fieldPlayers.length}/{playerCount} spelers op het veld</span>
         </div>
