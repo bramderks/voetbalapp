@@ -11,7 +11,12 @@ export default function AppHeader() {
   const routeTeamId = pathname.match(/^\/team\/(\d+)(?:\/|$)/)?.[1] ?? null;
   const [storedTeamId, setStoredTeamId] = useState<string | null>(null);
   useEffect(() => {
-    const sync = () => setStoredTeamId(window.localStorage.getItem("voetbalapp-team-id"));
+    const sync = () => {
+      const queryTeamId = new URLSearchParams(window.location.search).get("teamId");
+      const savedTeamId = queryTeamId && /^\d+$/.test(queryTeamId) ? queryTeamId : window.localStorage.getItem("voetbalapp-team-id");
+      if (savedTeamId) window.localStorage.setItem("voetbalapp-team-id", savedTeamId);
+      setStoredTeamId(savedTeamId);
+    };
     sync();
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
