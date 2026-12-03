@@ -1,6 +1,5 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +16,6 @@ export default async function SpelersPage() {
   return (
     <main className="app-page">
       <div className="app-container">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" className="transition hover:opacity-80" aria-label="Naar Home">
-            <TeamBadge />
-          </Link>
-          <Link href="/" className="app-button app-button-primary">
-            <span aria-hidden="true" className="mr-2 text-base">⌂</span>
-            Home
-          </Link>
-        </header>
 
         <section className="mt-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-[var(--app-green)]">
