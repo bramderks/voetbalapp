@@ -86,7 +86,7 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     <main className="app-page">
       <div className="app-container">
         <header className="flex items-center justify-between gap-4">
-          <Link href="/" aria-label="Team kiezen" className="transition hover:opacity-80"><TeamBadge /></Link>
+          <Link href={`/team/${teamId}`} aria-label="Naar teamdashboard" className="transition hover:opacity-80"><TeamBadge /></Link>
           <Link href="/" className="app-button app-button-secondary">Ander team kiezen</Link>
         </header>
         <section className="mt-8">
