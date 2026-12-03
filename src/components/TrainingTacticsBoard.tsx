@@ -127,11 +127,11 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
   return Array.from(byId.values());
 }
 
-export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
-  const [playerCount, setPlayerCount] = useState(8);
+  const [playerCount, setPlayerCount] = useState(initialPlayerCount ?? 8);
   const [positions, setPositions] = useState<Position[]>(() => formationPositions(players, 8, keeperPlayerId));
   const [drag, setDrag] = useState<DragState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -140,7 +140,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
 
   const playerMap = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
   const keeper = useMemo(() => keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null, [players, keeperPlayerId]);
-  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics` : `/api/training/${activityId}/tactics`;
+  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics?playerCount=${initialPlayerCount ?? 8}` : `/api/training/${activityId}/tactics`;
 
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +151,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error ?? "Tactiek kon niet worden geladen.");
         if (cancelled) return;
-        const count = Number.isInteger(data.playerCount) ? data.playerCount : 8;
+        const count = activityType === "MATCH" ? (initialPlayerCount ?? 8) : Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
         setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId));
       } catch (error) {
@@ -168,7 +168,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     return () => {
       cancelled = true;
     };
-  }, [activityId, players, activityType, keeperPlayerId]);
+  }, [activityId, players, activityType, keeperPlayerId, initialPlayerCount]);
 
   async function save(nextPositions: Position[], nextPlayerCount = playerCount) {
     setSaving(true);
@@ -193,6 +193,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
   function updateCount(value: number) {
     const next = reconcilePositions(players, positions, value, keeperPlayerId);
     setPlayerCount(value);
+    onPlayerCountChange?.(value);
     setPositions(next);
     void save(next, value);
   }
