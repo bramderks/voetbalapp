@@ -42,10 +42,10 @@ function buildSchedule(players: Player[], starters: number[], settings: Settings
       });
       let next = ordered.slice(0, count).map(p => p.id);
       for (const pair of settings.fixedPairs) {
-        if (next.includes(pair.incoming) && previous.includes(pair.outgoing)) continue;
-        if (players.some(p => p.id === pair.incoming) && players.some(p => p.id === pair.outgoing) && previous.includes(pair.outgoing) && !next.includes(pair.incoming)) {
-          const replace = next.findIndex(id => id === pair.outgoing);
-          if (replace >= 0) next[replace] = pair.incoming;
+        if (previous.includes(pair.outgoing) && !next.includes(pair.incoming)) {
+          const outgoingIndex = next.indexOf(pair.outgoing);
+          const replacementIndex = outgoingIndex >= 0 ? outgoingIndex : next.findIndex(id => !previous.includes(id));
+          if (replacementIndex >= 0) next[replacementIndex] = pair.incoming;
         }
       }
       if (settings.rotateKeeper && settings.keeperIds.length > 1) {
