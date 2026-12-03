@@ -1,6 +1,5 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 import SwipeToDelete from "@/components/SwipeToDelete";
 
 export const dynamic = "force-dynamic";
@@ -26,12 +25,6 @@ export default async function WedstrijdenPage({ searchParams }: { searchParams: 
   return (
     <main className="app-page">
       <div className="app-container max-w-4xl">
-        <header className="flex items-center justify-between gap-4">
-          <TeamBadge />
-          <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#16803c] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#116631] active:translate-y-px">
-            <span aria-hidden="true" className="text-base leading-none">⌂</span><span>Home</span>
-          </Link>
-        </header>
 
         <section className="mt-10">
           <p className="text-sm font-bold uppercase tracking-widest text-[#16803c]">Teamplanning</p>
@@ -95,7 +88,7 @@ export default async function WedstrijdenPage({ searchParams }: { searchParams: 
         </section>
 
         <div className="mt-8">
-          <Link href="/" className="inline-flex w-full items-center justify-center rounded-xl border border-[#e1e7e2] bg-white px-4 py-3 text-sm font-bold text-[#17211b] shadow-sm transition hover:border-[#16803c] hover:text-[#16803c]">← Terug naar Home</Link>
+          <Link href={teamId ? `/team/${teamId}` : "/"} className="inline-flex w-full items-center justify-center rounded-xl border border-[#e1e7e2] bg-white px-4 py-3 text-sm font-bold text-[#17211b] shadow-sm transition hover:border-[#16803c] hover:text-[#16803c]">← Terug naar Home</Link>
         </div>
       </div>
     </main>
