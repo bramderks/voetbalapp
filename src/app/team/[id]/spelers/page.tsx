@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import TeamBadge from "@/components/TeamBadge";
+import Link from "next/link";
 
 interface Player {
   id: number;
@@ -180,7 +181,7 @@ export default function SpelersPage({ params }: Props) {
             key={p.id}
             className="bg-neutral-900 p-5 rounded-xl border border-white flex items-center justify-between shadow-lg"
           >
-            <span className="text-xl font-bold">{p.name}</span>
+            <div><span className="block text-xl font-bold">{p.name}</span><Link href={`/team/${teamId}/spelers/${p.id}`} className="mt-1 inline-block text-sm font-semibold text-emerald-400 underline">Sterke punten & ontwikkelpunten beheren</Link></div>
 
             <button
               onClick={() => deletePlayer(p.id)}
