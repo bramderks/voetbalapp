@@ -140,14 +140,14 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
 
   const playerMap = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
   const keeper = useMemo(() => keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null, [players, keeperPlayerId]);
-  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics` : apiBase;
+  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics` : `/api/training/${activityId}/tactics`;
 
   useEffect(() => {
     let cancelled = false;
     async function loadTactics() {
       try {
         setLoading(true);
-        const response = await fetch(`/api/training/${activityId}/tactics`, { cache: "no-store" });
+        const response = await fetch(apiBase, { cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error ?? "Tactiek kon niet worden geladen.");
         if (cancelled) return;
@@ -174,7 +174,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     setSaving(true);
     setMessage(null);
     try {
-      const response = await fetch(`/api/training/${activityId}/tactics`, {
+      const response = await fetch(apiBase, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerCount: nextPlayerCount, positions: nextPositions }),
