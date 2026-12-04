@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 type Team = { id: number; name: string; season: string | null };
 
@@ -15,7 +15,6 @@ export default function TeamSelectPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     let cancelled = false;
@@ -26,14 +25,14 @@ export default function TeamSelectPage() {
         if (!cancelled) {
           const list = Array.isArray(result) ? result : [];
           setTeams(list);
-          const requested = Number(searchParams.get("teamId"));
+          const requested = Number(new URLSearchParams(window.location.search).get("teamId"));
           if (requested > 0) setSelected(list.find((team: Team) => team.id === requested) ?? null);
         }
       })
       .catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : "Er ging iets mis."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [searchParams]);
+  }, []);
 
   async function enterTeam() {
     if (!selected || !/^\d{6}$/.test(pin) || busy) return;
