@@ -76,6 +76,8 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     { title: "Spelers", description: "Beheer je team en spelers", href: `/team/${teamId}/spelers`, icon: "👥" },
     { title: "Statistieken", description: "Opkomst, doelpunten en assists", href: `/team/${teamId}/statistieken`, icon: "📊" },
     { title: "Ouders & polls", description: "Ouderaccounts, aanwezigheid en vragen", href: `/team/${teamId}/ouders`, icon: "👨‍👩‍👧‍👦" },
+    { title: "Spelersontwikkeling", description: "Beoordelingen en persoonlijke doelen", href: `/team/${teamId}/ontwikkeling`, icon: "📈" },
+    { title: "Oefeningen", description: "Trainingsbibliotheek en oefenstof", href: `/team/${teamId}/oefeningen`, icon: "🧩" },
   ];
 
   function activityHref(activity: Activity) {
