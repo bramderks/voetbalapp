@@ -19,6 +19,7 @@ type Profile = {
   strengths: string[];
   developmentPoints: string[];
   preferredPosition: string | null;
+  preferredPosition2: string | null;
   isStarPlayer: boolean;
   skillRating: number;
   minMatchMinutes: number | null;
@@ -79,6 +80,7 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
   const [strengths, setStrengths] = useState<string[]>([]);
   const [developmentPoints, setDevelopmentPoints] = useState<string[]>([]);
   const [preferredPosition, setPreferredPosition] = useState("");
+  const [preferredPosition2, setPreferredPosition2] = useState("");
   const [isStarPlayer, setIsStarPlayer] = useState(false);
   const [skillRating, setSkillRating] = useState(3);
   const [minMatchMinutes, setMinMatchMinutes] = useState("");
@@ -101,6 +103,7 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
           setStrengths(data.strengths ?? []);
           setDevelopmentPoints(data.developmentPoints ?? []);
           setPreferredPosition(data.preferredPosition ?? "");
+          setPreferredPosition2(data.preferredPosition2 ?? "");
           setIsStarPlayer(Boolean(data.isStarPlayer));
           setSkillRating(data.skillRating ?? 3);
           setMinMatchMinutes(data.minMatchMinutes == null ? "" : String(data.minMatchMinutes));
@@ -123,11 +126,11 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
       const response = await fetch(`/api/players/${profile.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ strengths, developmentPoints, preferredPosition: preferredPosition || null, isStarPlayer, skillRating, minMatchMinutes: minMatchMinutes === "" ? null : Number(minMatchMinutes), maxMatchMinutes: maxMatchMinutes === "" ? null : Number(maxMatchMinutes) }),
+        body: JSON.stringify({ strengths, developmentPoints, preferredPosition: preferredPosition || null, preferredPosition2: preferredPosition2 || null, isStarPlayer, skillRating, minMatchMinutes: minMatchMinutes === "" ? null : Number(minMatchMinutes), maxMatchMinutes: maxMatchMinutes === "" ? null : Number(maxMatchMinutes) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Opslaan is mislukt.");
-      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints, preferredPosition: data.preferredPosition, isStarPlayer: data.isStarPlayer, skillRating: data.skillRating, minMatchMinutes: data.minMatchMinutes, maxMatchMinutes: data.maxMatchMinutes } : current);
+      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints, preferredPosition: data.preferredPosition, preferredPosition2: data.preferredPosition2, isStarPlayer: data.isStarPlayer, skillRating: data.skillRating, minMatchMinutes: data.minMatchMinutes, maxMatchMinutes: data.maxMatchMinutes } : current);
       setMessage("Profiel en tags opgeslagen.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Opslaan is mislukt.");
@@ -199,14 +202,13 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
         </section>
 
         <section className="app-card mb-5 p-5">
-          <h2 className="text-lg font-bold">Voorkeurspositie</h2>
-          <p className="mt-1 text-sm text-[var(--app-text-muted)]">Deze positie gebruikt de opstelling en het AI-wedstrijdadvies als voorkeur. De trainer kan altijd afwijken.</p>
-          <label className="mt-4 block text-sm font-semibold">Positie<select className="app-input mt-2" value={preferredPosition} onChange={(event) => setPreferredPosition(event.target.value)}>
-            <option value="">Geen voorkeur ingesteld</option>
-            <option value="KEEPER">Keeper</option>
-            <option value="VERDEDIGER">Verdediger</option>
-            <option value="MIDDENVELDER">Middenvelder</option>
-            <option value="AANVALLER">Aanvaller</option>
+          <h2 className="text-lg font-bold">Voorkeursposities</h2>
+          <p className="mt-1 text-sm text-[var(--app-text-muted)]">Leg maximaal twee posities vast. De eerste is de primaire voorkeur; beide worden meegenomen in de opstelling en het AI-advies.</p>
+          <label className="mt-4 block text-sm font-semibold">Eerste voorkeur<select className="app-input mt-2" value={preferredPosition} onChange={event=>setPreferredPosition(event.target.value)}>
+            <option value="">Geen voorkeur ingesteld</option><option value="KEEPER">Keeper</option><option value="VERDEDIGER">Verdediger</option><option value="MIDDENVELDER">Middenvelder</option><option value="AANVALLER">Aanvaller</option>
+          </select></label>
+          <label className="mt-4 block text-sm font-semibold">Tweede voorkeur<select className="app-input mt-2" value={preferredPosition2} onChange={event=>setPreferredPosition2(event.target.value)}>
+            <option value="">Geen tweede voorkeur</option><option value="KEEPER" disabled={preferredPosition==="KEEPER"}>Keeper</option><option value="VERDEDIGER" disabled={preferredPosition==="VERDEDIGER"}>Verdediger</option><option value="MIDDENVELDER" disabled={preferredPosition==="MIDDENVELDER"}>Middenvelder</option><option value="AANVALLER" disabled={preferredPosition==="AANVALLER"}>Aanvaller</option>
           </select></label>
         </section>
         <section className="app-card mb-5 p-5">
