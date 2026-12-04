@@ -16,6 +16,7 @@ model Team {
   players    Player[]
   activities Activity[]
   accessLock TeamAccessLock?
+  parentPolls ParentPoll[]
 }
 
 model TeamAccessLock {
@@ -44,6 +45,8 @@ model Player {
   attendance Attendance[]
   matchStats MatchStat[]
   tactics    TacticPosition[]
+  parentLinks ParentPlayer[]
+  parentPollResponses ParentPollResponse[]
 }
 
 model PlayerStats {
