@@ -46,7 +46,7 @@ export async function proxy(request: NextRequest) {
   const statsTeam = pathname.match(/^\/api\/stats\/(\d+)$/);
   const pathTeamId = statsTeam ? Number(statsTeam[1]) : null;
   const queryTeamId = searchParams.get("teamId");
-  const requiresExplicitTeam = ["/api/players", "/api/match", "/api/training", "/api/stats", "/api/activities/list"].includes(pathname);
+  const requiresExplicitTeam = ["/api/players", "/api/match", "/api/training", "/api/activities/list"].includes(pathname);
   if (pathname === "/api/activities" && searchParams.has("id")) {
     const activityId = Number(searchParams.get("id"));
     const activity = await prisma.activity.findFirst({ where: { id: activityId, teamId: session.teamId }, select: { id: true } });
