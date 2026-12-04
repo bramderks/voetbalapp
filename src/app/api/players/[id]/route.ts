@@ -59,6 +59,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       strengths: player.strengths,
       developmentPoints: player.developmentPoints,
       preferredPosition: player.preferredPosition,
+      preferredPosition2: player.preferredPosition2,
       isStarPlayer: player.isStarPlayer,
       skillRating: player.skillRating,
       minMatchMinutes: player.minMatchMinutes,
@@ -92,19 +93,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const strengths = clean(body.strengths);
     const developmentPoints = clean(body.developmentPoints);
     const preferredPosition = body.preferredPosition === null || body.preferredPosition === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition) ? body.preferredPosition : undefined;
+    const preferredPosition2 = body.preferredPosition2 === null || body.preferredPosition2 === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition2) ? body.preferredPosition2 : undefined;
     const isStarPlayer = typeof body.isStarPlayer === "boolean" ? body.isStarPlayer : undefined;
     const skillRating = Number.isInteger(body.skillRating) && body.skillRating >= 1 && body.skillRating <= 5 ? body.skillRating : undefined;
     const minMatchMinutes = body.minMatchMinutes === null || body.minMatchMinutes === "" ? null : Number.isInteger(body.minMatchMinutes) && body.minMatchMinutes >= 0 ? body.minMatchMinutes : undefined;
     const maxMatchMinutes = body.maxMatchMinutes === null || body.maxMatchMinutes === "" ? null : Number.isInteger(body.maxMatchMinutes) && body.maxMatchMinutes >= 1 ? body.maxMatchMinutes : undefined;
     if (minMatchMinutes !== undefined && maxMatchMinutes !== undefined && minMatchMinutes !== null && maxMatchMinutes !== null && minMatchMinutes > maxMatchMinutes) return NextResponse.json({ error: "Minimale speeltijd mag niet hoger zijn dan maximale speeltijd." }, { status: 400 });
-    if (!strengths && !developmentPoints && preferredPosition === undefined && isStarPlayer === undefined && skillRating === undefined && minMatchMinutes === undefined && maxMatchMinutes === undefined) return NextResponse.json({ error: "Geen profielvelden ontvangen." }, { status: 400 });
+    if (!strengths && !developmentPoints && preferredPosition === undefined && preferredPosition2 === undefined && isStarPlayer === undefined && skillRating === undefined && minMatchMinutes === undefined && maxMatchMinutes === undefined) return NextResponse.json({ error: "Geen profielvelden ontvangen." }, { status: 400 });
 
     const existing = await prisma.player.findUnique({ where: { id }, select: { id: true } });
     if (!existing) return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
     const player = await prisma.player.update({
       where: { id },
-      data: { ...(strengths ? { strengths } : {}), ...(developmentPoints ? { developmentPoints } : {}), ...(preferredPosition !== undefined ? { preferredPosition } : {}), ...(isStarPlayer !== undefined ? { isStarPlayer } : {}), ...(skillRating !== undefined ? { skillRating } : {}), ...(minMatchMinutes !== undefined ? { minMatchMinutes } : {}), ...(maxMatchMinutes !== undefined ? { maxMatchMinutes } : {}) },
-      select: { id: true, name: true, teamId: true, strengths: true, developmentPoints: true, preferredPosition: true, isStarPlayer: true, skillRating: true, minMatchMinutes: true, maxMatchMinutes: true },
+      data: { ...(strengths ? { strengths } : {}), ...(developmentPoints ? { developmentPoints } : {}), ...(preferredPosition !== undefined ? { preferredPosition } : {}), ...(preferredPosition2 !== undefined ? { preferredPosition2 } : {}), ...(isStarPlayer !== undefined ? { isStarPlayer } : {}), ...(skillRating !== undefined ? { skillRating } : {}), ...(minMatchMinutes !== undefined ? { minMatchMinutes } : {}), ...(maxMatchMinutes !== undefined ? { maxMatchMinutes } : {}) },
+      select: { id: true, name: true, teamId: true, strengths: true, developmentPoints: true, preferredPosition: true, preferredPosition2: true, isStarPlayer: true, skillRating: true, minMatchMinutes: true, maxMatchMinutes: true },
     });
     return NextResponse.json(player);
   } catch (error) {
