@@ -19,7 +19,7 @@ async function resourceIsInTeam(pathname: string, teamId: number) {
   }
 
   const statMatch = pathname.match(/^\/api\/match\/stat\/(\d+)$/);
-  if (statMatch) return Boolean(await prisma.matchStat.findFirst({ where: { id: Number(statMatch[1]), activity: { teamId } }, select: { id: true } }));
+  if (statMatch) return Boolean(await prisma.activity.findFirst({ where: { id: Number(statMatch[1]), teamId, type: "MATCH" }, select: { id: true } }));
 
   const attendanceMatch = pathname.match(/^\/api\/attendance\/byActivity\/(\d+)$/);
   if (attendanceMatch) return Boolean(await prisma.activity.findFirst({ where: { id: Number(attendanceMatch[1]), teamId }, select: { id: true } }));
@@ -64,6 +64,14 @@ export async function proxy(request: NextRequest) {
         const body = await request.clone().json().catch(() => null);
         if (body && body.teamId !== undefined && Number(body.teamId) !== session.teamId) {
           return NextResponse.json({ error: "Geen toegang tot dit team." }, { status: 403 });
+        }
+        if (pathname === "/api/activities" && body?.id !== undefined) {
+          const activity = await prisma.activity.findFirst({ where: { id: Number(body.id), teamId: session.teamId }, select: { id: true } });
+          if (!activity) return NextResponse.json({ error: "Activiteit hoort niet bij dit team." }, { status: 403 });
+        }
+        if (pathname === "/api/players" && request.method === "DELETE" && body?.id !== undefined) {
+          const player = await prisma.player.findFirst({ where: { id: Number(body.id), teamId: session.teamId }, select: { id: true } });
+          if (!player) return NextResponse.json({ error: "Speler hoort niet bij dit team." }, { status: 403 });
         }
         if (body?.activityId !== undefined) {
           const activity = await prisma.activity.findFirst({ where: { id: Number(body.activityId), teamId: session.teamId }, select: { id: true } });
