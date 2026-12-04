@@ -375,7 +375,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6&&<><option value="1-2-1-2">1-2-1-2</option><option value="1-2-2-1">1-2-2-1</option><option value="1-3-1-1">1-3-1-1</option></>}</select></label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="1-2-1-2">1-2-1-2</option><option value="1-2-2-1">1-2-2-1</option><option value="1-3-1-1">1-3-1-1</option></>:<><option value="1-2-3-1">1-2-3-1</option><option value="1-3-2-1">1-3-2-1</option><option value="1-2-2-2">1-2-2-2</option></>}</select></label>
             <button type="button" onClick={resetFormation} disabled={saving} className="app-button app-button-secondary">↺ Opstelling wissen</button>
           </div>
         </div>
