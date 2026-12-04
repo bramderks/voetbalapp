@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import TrainingTacticsBoard from "@/components/TrainingTacticsBoard";
 
-type Player = { id: number; name: string; strengths: string[]; developmentPoints: string[] };
+type Player = { id: number; name: string; strengths: string[]; developmentPoints: string[]; preferredPosition?: string | null };
 type Match = { id: number; date: string; startTime: string; endTime: string; opponent: string | null; teamId: number };
 type Pair = { incoming: number; outgoing: number };
 type Settings = {
@@ -26,22 +26,26 @@ function buildSchedule(players: Player[], starters: number[], settings: Settings
   const interval = Math.max(1, settings.intervalMinutes);
   const count = Math.min(settings.onField, players.length);
   const selected = new Set(players.map(p => p.id));
+  const fixedKeeperId = !settings.rotateKeeper ? (settings.keeperIds[0] ?? null) : null;
   const starting = starters.filter(id => selected.has(id)).slice(0, count);
+  if (fixedKeeperId && selected.has(fixedKeeperId) && !starting.includes(fixedKeeperId)) starting[count - 1] = fixedKeeperId;
   const minutes = new Map(players.map(p => [p.id, 0]));
   const result: Slot[] = [];
   let previous = starting;
   for (let minute = 0; minute < total; minute += interval) {
     if (minute > 0) {
-      const eligible = players.filter(p => (minutes.get(p.id) ?? 0) < settings.maxMinutes);
-      const remaining = eligible.length >= count ? eligible : [...eligible, ...players.filter(p => previous.includes(p.id) && !eligible.some(e => e.id === p.id))];
+      const eligible = players.filter(p => p.id !== fixedKeeperId && (minutes.get(p.id) ?? 0) < settings.maxMinutes);
+      const fieldCount = fixedKeeperId ? count - 1 : count;
+      const remaining = eligible.length >= fieldCount ? eligible : [...eligible, ...players.filter(p => p.id !== fixedKeeperId && previous.includes(p.id) && !eligible.some(e => e.id === p.id))];
       const ordered = [...remaining].sort((a, b) => {
         const am = minutes.get(a.id) ?? 0, bm = minutes.get(b.id) ?? 0;
         const minA = am < settings.minMinutes ? 10000 : 0, minB = bm < settings.minMinutes ? 10000 : 0;
         const strengthDiff = skillScore(b, settings.priority) - skillScore(a, settings.priority);
         return minB - minA || strengthDiff || am - bm || a.name.localeCompare(b.name);
       });
-      let next = ordered.slice(0, count).map(p => p.id);
-      for (const pair of settings.fixedPairs) {
+      let next = ordered.slice(0, fieldCount).map(p => p.id);
+      if (fixedKeeperId && selected.has(fixedKeeperId)) next = [fixedKeeperId, ...next];
+      for (const pair of settings.fixedPairs.filter(pair => pair.outgoing !== fixedKeeperId && pair.incoming !== fixedKeeperId)) {
         if (previous.includes(pair.outgoing) && !next.includes(pair.incoming)) {
           const outgoingIndex = next.indexOf(pair.outgoing);
           const replacementIndex = outgoingIndex >= 0 ? outgoingIndex : next.findIndex(id => !previous.includes(id));
@@ -62,7 +66,7 @@ function buildSchedule(players: Player[], starters: number[], settings: Settings
       const outgoing = previous.filter(id => !next.includes(id));
       const incoming = next.filter(id => !previous.includes(id));
       const keeperIndex = settings.rotateKeeper && settings.keeperIds.length ? Math.floor(minute / Math.max(1, settings.keeperRotationMinutes)) % settings.keeperIds.length : 0;
-      const keeperId = settings.keeperIds.length ? settings.keeperIds[keeperIndex] : null;
+      const keeperId = settings.rotateKeeper ? (settings.keeperIds[keeperIndex] ?? null) : fixedKeeperId;
       result.push({ minute, outgoing, incoming, onField: next, keeperId });
       previous = next;
     } else {
@@ -203,6 +207,8 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       if (next.length > settings.onField) { setMessage(`Er mogen maximaal ${settings.onField} spelers tegelijk op het veld staan.`); return slot; }
       if (next.length < settings.onField) { setMessage(`Er moeten ${settings.onField} spelers op het veld staan.`); return slot; }
       const previous = current[index - 1]?.onField ?? starters;
+      const fixedKeeperId = !settings.rotateKeeper ? (settings.keeperIds[0] ?? null) : null;
+      if (fixedKeeperId && !next.includes(fixedKeeperId)) { setMessage(`${playerName(fixedKeeperId)} is ingesteld als vaste keeper en kan niet worden gewisseld.`); return slot; }
       return { ...slot, onField: next, outgoing: previous.filter(id => !next.includes(id)), incoming: next.filter(id => !previous.includes(id)) };
     }));
   }
@@ -224,7 +230,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     </nav>
     {activeTab === "wissels" && <>
       <section className="app-card p-5"><h2 className="text-lg font-bold">1. Basisspelers en wisselspelers</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Wijs iedere beschikbare speler toe aan de basis of de wissels. Niet geselecteerde spelers doen deze wedstrijd niet mee.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">{players.map(p => <div key={p.id} className="rounded-xl border border-[var(--app-border)] p-3"><p className="font-semibold">{p.name}</p><div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setRole(p.id,"starter")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${starters.includes(p.id) ? "bg-[var(--app-green)] text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Basis</button><button onClick={() => setRole(p.id,"sub")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${substitutes.includes(p.id) ? "bg-slate-800 text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Wissel</button></div><div className="mt-2 flex flex-wrap gap-1">{p.strengths.slice(0,3).map(t=><span key={t} className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800">{t}</span>)}{p.developmentPoints.slice(0,2).map(t=><span key={t} className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{t}</span>)}</div></div>)}</div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">{players.map(p => <div key={p.id} className="rounded-xl border border-[var(--app-border)] p-3"><p className="font-semibold">{p.name}</p>{p.preferredPosition && <p className="mt-1 text-xs font-medium text-[var(--app-green)]">Voorkeur: {({KEEPER:"Keeper",VERDEDIGER:"Verdediger",MIDDENVELDER:"Middenvelder",AANVALLER:"Aanvaller"} as Record<string,string>)[p.preferredPosition] ?? p.preferredPosition}</p>}<div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setRole(p.id,"starter")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${starters.includes(p.id) ? "bg-[var(--app-green)] text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Basis</button><button onClick={() => setRole(p.id,"sub")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${substitutes.includes(p.id) ? "bg-slate-800 text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Wissel</button></div><div className="mt-2 flex flex-wrap gap-1">{p.strengths.slice(0,3).map(t=><span key={t} className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800">{t}</span>)}{p.developmentPoints.slice(0,2).map(t=><span key={t} className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{t}</span>)}</div></div>)}</div>
         <p className="mt-3 text-sm text-[var(--app-text-muted)]">{starters.length}/{settings.onField} basisspelers · {substitutes.length} wisselspelers</p>
       </section>
       <section className="app-card mt-4 p-5"><h2 className="text-lg font-bold">2. Wedstrijdinstellingen</h2><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -241,7 +247,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       </section>
       <div className="mt-5 flex flex-wrap gap-3"><button onClick={generate} disabled={loading || starters.length!==settings.onField} className="app-button app-button-primary">Wisselschema berekenen</button><button onClick={save} disabled={!matchId || saving} className="app-button app-button-secondary">{saving?"Opslaan...":"Plan opslaan"}</button></div>
       {schedule.length>0&&<section className="app-card mt-5 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">3. Wisselmomenten</h2><p className="text-sm text-[var(--app-text-muted)]">{totalMinutes} minuten · {schedule.length} momenten · pas het veld per moment handmatig aan</p></div><button onClick={generate} className="app-button app-button-secondary">Opnieuw berekenen</button></div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">{selectedPlayers.map(p=><div key={p.id} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--app-background)] p-3 text-sm"><span>{p.name}</span><strong>{plannedMinutes(p.id)} min</strong></div>)}</div><div className="mt-4 space-y-3">{schedule.map((slot,index)=><article key={slot.minute} className="rounded-xl border border-[var(--app-border)] p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{slot.minute===0?"Start":`Minuut ${slot.minute}`}</p><span className="text-xs text-[var(--app-text-muted)]">Keeper: {slot.keeperId?playerName(slot.keeperId):"Niet ingesteld"}</span></div><div className="mt-2 grid gap-2 sm:grid-cols-2"><div><p className="mb-1 text-xs font-bold uppercase text-[var(--app-text-muted)]">Op het veld</p>{selectedPlayers.map(p=><label key={p.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={slot.onField.includes(p.id)} onChange={e=>updateSlot(index,p.id,e.target.checked)}/>{p.name}</label>)}</div><div className="rounded-lg bg-[var(--app-background)] p-3 text-sm"><p><strong>Eruit:</strong> {slot.outgoing.map(playerName).join(", ")||"—"}</p><p className="mt-1"><strong>Erin:</strong> {slot.incoming.map(playerName).join(", ")||"—"}</p></div></div></article>)}</div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">{selectedPlayers.map(p=><div key={p.id} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--app-background)] p-3 text-sm"><span>{p.name}</span><strong>{plannedMinutes(p.id)} min</strong></div>)}</div><div className="mt-4 space-y-3">{schedule.map((slot,index)=><article key={slot.minute} className="rounded-xl border border-[var(--app-border)] p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{slot.minute===0?"Start":`Minuut ${slot.minute}`}</p><span className="text-xs text-[var(--app-text-muted)]">Keeper: {slot.keeperId?playerName(slot.keeperId):"Niet ingesteld"}</span></div><div className="mt-2 grid gap-2 sm:grid-cols-2"><div><p className="mb-1 text-xs font-bold uppercase text-[var(--app-text-muted)]">Op het veld</p>{selectedPlayers.map(p=><label key={p.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={slot.onField.includes(p.id)} disabled={!settings.rotateKeeper && settings.keeperIds[0] === p.id} onChange={e=>updateSlot(index,p.id,e.target.checked)}/>{p.name}</label>)}</div><div className="rounded-lg bg-[var(--app-background)] p-3 text-sm"><p><strong>Eruit:</strong> {slot.outgoing.map(playerName).join(", ")||"—"}</p><p className="mt-1"><strong>Erin:</strong> {slot.incoming.map(playerName).join(", ")||"—"}</p></div></div></article>)}</div>
       </section>}
     </>}
     {activeTab === "tactiek" && matchId && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? settings.keeperIds[0] ?? ""} onChange={e=>{const value=e.target.value?Number(e.target.value):null;setKeeperPlayerId(value);update("keeperIds",value?[value]:[]);}}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section><TrainingTacticsBoard key={matchId} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId ?? settings.keeperIds[0] ?? null} initialPlayerCount={settings.onField} onPlayerCountChange={changeFieldCount}/></>}
