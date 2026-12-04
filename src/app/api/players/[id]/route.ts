@@ -29,7 +29,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       select: { id: true, date: true, type: true, opponent: true },
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
     });
-    const activityById = new Map(teamActivities.map((activity) => [activity.id, activity]));
     const attendanceById = new Map(player.attendance.map((item) => [item.activityId, item.present]));
     const matchStatsById = new Map(player.matchStats.map((item) => [item.activityId, item]));
 
