@@ -37,7 +37,7 @@ export async function POST(request:Request) {
       "Analyseer de sterke punten en ontwikkelpunten van spelers, de gekozen basis en wissels, wedstrijdduur, aantal spelers, prioriteit en vaste wisselcombinaties.",
       "Geef een korte analyse, 3 concrete aandachtspunten, advies over wissels en speeltijd, en 1-2 ontwikkeltips. Als een veld leeg is, benoem dat niet als tekortkoming.",
       JSON.stringify({team:match.team.name,opponent:match.opponent,date:match.date,format:{halves:body.settings?.halves,minutesPerHalf:body.settings?.minutesPerHalf,onField:body.settings?.onField,intervalMinutes:body.settings?.intervalMinutes,priority:body.settings?.priority,minMinutes:body.settings?.minMinutes,maxMinutes:body.settings?.maxMinutes,rotateKeeper:body.settings?.rotateKeeper,keeperIds:body.settings?.keeperIds,fixedPairs:body.settings?.fixedPairs},starters:starterPlayers,substitutes:substitutePlayers,tactics:tactics.map(t=>({player:t.player.name,zone:t.zone,x:t.x,y:t.y})),schedule:body.schedule??[]})
-
+    ].join("\n\n");
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:"Je bent een betrouwbare jeugdvoetbalassistent."},{role:"user",content:prompt}],temperature:0.2})});
     const data=await response.json();
     if(!response.ok){console.error("AI provider error",data);return NextResponse.json({error:"AI-advies is tijdelijk niet beschikbaar. Controleer de AI-sleutel en het ingestelde model."},{status:502});}
