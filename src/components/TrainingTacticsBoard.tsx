@@ -260,87 +260,28 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
 
   function endDrag(event: React.PointerEvent) {
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const dragged = drag.playerId;
-    const fieldRect = fieldRef.current?.getBoundingClientRect();
-    const benchRect = benchRef.current?.getBoundingClientRect();
-    const poolRect = poolRef.current?.getBoundingClientRect();
-    const inside = (rect: DOMRect | null | undefined) => Boolean(rect && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom);
-    const source = positions.find((position) => position.playerId === dragged);
-    if (!source) {
+    const draggedId = drag.playerId;
+    const source = positions.find((position) => position.playerId === draggedId);
+    const targetElement = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-player-id]") : null;
+    const targetId = targetElement ? Number(targetElement.dataset.playerId) : null;
+    const target = targetId ? positions.find((position) => position.playerId === targetId) : null;
+
+    if (!source || !target || target.playerId === source.playerId) {
+      setDrag(null);
+      return;
+    }
+    if (keeper?.id === draggedId || keeper?.id === target.playerId) {
+      setMessage("De keeperpositie blijft vast en kan niet worden omgewisseld.");
       setDrag(null);
       return;
     }
 
-    let targetZone: Zone | null = null;
-    if (inside(fieldRect)) targetZone = "FIELD";
-    else if (inside(benchRect)) targetZone = "BENCH";
-    else if (inside(poolRect)) targetZone = "POOL";
-
-    if (!targetZone) {
-      setDrag(null);
-      return;
-    }
-
+    // De veldcirkels zijn vaste posities: alleen de spelers-ID's wisselen.
     const next = positions.map((position) => ({ ...position }));
-    const target = next.find((position) => position.playerId === dragged)!;
-
-    if (targetZone === "FIELD") {
-      const currentFieldCount = next.filter((position) => position.zone === "FIELD").length;
-      if (source.zone !== "FIELD" && currentFieldCount >= playerCount) {
-        setMessage(`Er kunnen maximaal ${playerCount} spelers op het veld staan.`);
-        setDrag(null);
-        return;
-      }
-      if (!fieldRect) {
-        setDrag(null);
-        return;
-      }
-      const coords = positionForPointer(fieldRect, event.clientX, event.clientY);
-      target.zone = "FIELD";
-      target.x = coords.x;
-      target.y = coords.y;
-      target.benchSlot = null;
-    } else if (targetZone === "BENCH") {
-      if (keeper?.id === dragged) {
-        setMessage(`${keeper?.name ?? "De keeper"} blijft als keeper op het veld.`);
-        setDrag(null);
-        return;
-      }
-      if (!benchRect) {
-        setDrag(null);
-        return;
-      }
-      const slot = event.clientX < benchRect.left + benchRect.width / 2 ? 1 : 2;
-      const occupant = next.find((position) => position.zone === "BENCH" && position.benchSlot === slot && position.playerId !== dragged);
-      if (occupant) {
-        if (source.zone === "FIELD" && fieldRect) {
-          const coords = positionForPointer(fieldRect, event.clientX, event.clientY);
-          occupant.zone = "FIELD";
-          occupant.x = coords.x;
-          occupant.y = coords.y;
-          occupant.benchSlot = null;
-        } else {
-          setMessage("Deze bankplek is al bezet.");
-          setDrag(null);
-          return;
-        }
-      }
-      target.zone = "BENCH";
-      target.benchSlot = slot;
-      target.x = slot === 1 ? 28 : 72;
-      target.y = 50;
-    } else {
-      if (keeper?.id === dragged) {
-        setMessage("Romy blijft als keeper op het veld.");
-        setDrag(null);
-        return;
-      }
-      target.zone = "POOL";
-      target.x = 50;
-      target.y = 50;
-      target.benchSlot = null;
-    }
-
+    const sourcePosition = next.find((position) => position.playerId === draggedId)!;
+    const targetPosition = next.find((position) => position.playerId === target.playerId)!;
+    sourcePosition.playerId = target.playerId;
+    targetPosition.playerId = draggedId;
     setPositions(next);
     setDrag(null);
     void save(next, playerCount);
@@ -364,7 +305,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Taktiek &amp; Opstelling</h2>
-            <p className="mt-1 text-sm text-[var(--app-text-muted)]">Sleep spelers naar het veld, de bank of de lijst met overige spelers.</p>
+            <p className="mt-1 text-sm text-[var(--app-text-muted)]">De rondjes staan op vaste veldposities. Sleep een speler op een andere speler om hun posities te wisselen. Verplaats spelers van/naar de bank door ze op een andere speler te leggen.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm">
@@ -421,7 +362,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 <h3 className="font-bold">Wissels</h3>
                 <span className="text-sm font-bold text-[var(--app-text-muted)]">{benchPlayers.length}/{MAX_BENCH}</span>
               </div>
-              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Sleep maximaal 5 spelers naar de bank.</p>
+              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Leg een speler op een andere speler om ze om te wisselen.</p>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {Array.from({length: MAX_BENCH},(_,index)=>index+1).map((slot) => {
                   const position = benchPlayers.find((item) => item.benchSlot === slot);
@@ -429,7 +370,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                   return (
                     <div key={slot} className="flex min-h-28 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
                       {player ? (
-                        <button type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} className="flex h-14 w-14 select-none items-center justify-center rounded-full border-2 border-white bg-black px-1 text-center text-[10px] font-bold leading-tight text-white shadow-md" style={{ touchAction: "none" }}>{player.name}</button>
+                        <button type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} data-player-id={player.id} className="flex h-14 w-14 select-none items-center justify-center rounded-full border-2 border-white bg-black px-1 text-center text-[10px] font-bold leading-tight text-white shadow-md" style={{ touchAction: "none" }}>{player.name}</button>
                       ) : <span className="text-xs font-semibold text-slate-400">Wissel {slot}</span>}
                     </div>
                   );
@@ -439,10 +380,10 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
 
             <div ref={poolRef} onPointerMove={moveDrag} onPointerUp={endDrag} className="rounded-2xl border border-slate-200 bg-white p-4 touch-none">
               <h3 className="font-bold">Overige spelers</h3>
-              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Sleep spelers naar het veld of de bank.</p>
+              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Leg een speler op een andere speler om van positie te wisselen.</p>
               <div className="mt-3 space-y-2">
                 {poolPlayers.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-400">Iedereen is ingedeeld.</p> : poolPlayers.map((player) => (
-                  <button key={player.id} type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} className="flex w-full select-none items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm font-semibold shadow-sm active:scale-[0.99]" style={{ touchAction: "none" }}>
+                  <button key={player.id} type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} data-player-id={player.id} className="flex w-full select-none items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm font-semibold shadow-sm active:scale-[0.99]" style={{ touchAction: "none" }}>
                     <span className="mr-3 h-3 w-3 rounded-full bg-black" />{player.name}
                   </button>
                 ))}
