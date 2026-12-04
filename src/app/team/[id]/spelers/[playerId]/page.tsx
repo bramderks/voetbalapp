@@ -19,6 +19,10 @@ type Profile = {
   strengths: string[];
   developmentPoints: string[];
   preferredPosition: string | null;
+  isStarPlayer: boolean;
+  skillRating: number;
+  minMatchMinutes: number | null;
+  maxMatchMinutes: number | null;
   stats: {
     trainingTotal: number;
     trainingPresent: number;
@@ -75,6 +79,10 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
   const [strengths, setStrengths] = useState<string[]>([]);
   const [developmentPoints, setDevelopmentPoints] = useState<string[]>([]);
   const [preferredPosition, setPreferredPosition] = useState("");
+  const [isStarPlayer, setIsStarPlayer] = useState(false);
+  const [skillRating, setSkillRating] = useState(3);
+  const [minMatchMinutes, setMinMatchMinutes] = useState("");
+  const [maxMatchMinutes, setMaxMatchMinutes] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -93,6 +101,10 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
           setStrengths(data.strengths ?? []);
           setDevelopmentPoints(data.developmentPoints ?? []);
           setPreferredPosition(data.preferredPosition ?? "");
+          setIsStarPlayer(Boolean(data.isStarPlayer));
+          setSkillRating(data.skillRating ?? 3);
+          setMinMatchMinutes(data.minMatchMinutes == null ? "" : String(data.minMatchMinutes));
+          setMaxMatchMinutes(data.maxMatchMinutes == null ? "" : String(data.maxMatchMinutes));
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Spelersprofiel kon niet worden geladen.");
@@ -111,11 +123,11 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
       const response = await fetch(`/api/players/${profile.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ strengths, developmentPoints, preferredPosition: preferredPosition || null }),
+        body: JSON.stringify({ strengths, developmentPoints, preferredPosition: preferredPosition || null, isStarPlayer, skillRating, minMatchMinutes: minMatchMinutes === "" ? null : Number(minMatchMinutes), maxMatchMinutes: maxMatchMinutes === "" ? null : Number(maxMatchMinutes) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Opslaan is mislukt.");
-      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints, preferredPosition: data.preferredPosition } : current);
+      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints, preferredPosition: data.preferredPosition, isStarPlayer: data.isStarPlayer, skillRating: data.skillRating, minMatchMinutes: data.minMatchMinutes, maxMatchMinutes: data.maxMatchMinutes } : current);
       setMessage("Profiel en tags opgeslagen.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Opslaan is mislukt.");
@@ -197,13 +209,28 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
             <option value="AANVALLER">Aanvaller</option>
           </select></label>
         </section>
+        <section className="app-card mb-5 p-5">
+          <h2 className="text-lg font-bold">Wedstrijdclassificatie</h2>
+          <p className="mt-1 text-sm text-[var(--app-text-muted)]">De score bepaalt mede hoe sterk de AI deze speler inschat bij het samenstellen van de sterkste opstelling. Dit is een trainerinschatting, geen automatische beoordeling.</p>
+          <label className="mt-4 block text-sm font-semibold">Sterkte (1 t/m 5 sterren)
+            <select className="app-input mt-2" value={skillRating} onChange={event => setSkillRating(Number(event.target.value))}>
+              {[1,2,3,4,5].map(value => <option key={value} value={value}>{value} {value === 1 ? "ster" : "sterren"}</option>)}
+            </select>
+          </label>
+          <label className="mt-4 flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={isStarPlayer} onChange={event => setIsStarPlayer(event.target.checked)} /> Sterspeler</label>
+          <p className="mt-1 text-xs text-[var(--app-text-muted)]">Sterspelers krijgen een hogere basisprioriteit en worden minder vaak gewisseld. Bij meer dan twee sterspelers houdt de AI minimaal één sterspeler op het veld.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold">Minimale speeltijd (minuten)<input className="app-input mt-2" type="number" min="0" max="120" value={minMatchMinutes} onChange={event => setMinMatchMinutes(event.target.value)} placeholder="Geen minimum" /></label>
+            <label className="text-sm font-semibold">Maximale speeltijd (minuten)<input className="app-input mt-2" type="number" min="1" max="120" value={maxMatchMinutes} onChange={event => setMaxMatchMinutes(event.target.value)} placeholder="Geen maximum" /></label>
+          </div>
+        </section>
         <div className="space-y-4">
           <TagEditor title="Sterke punten" description="Wat gaat deze speler al goed af? Gebruik de tags als profielkenmerken voor training en wedstrijdadvies." tags={strengths} presets={strengthPresets} onChange={setStrengths} tone="green" />
           <TagEditor title="Ontwikkelpunten" description="Welke onderdelen wil je gericht trainen? Voeg ook eigen ontwikkeldoelen toe." tags={developmentPoints} presets={developmentPresets} onChange={setDevelopmentPoints} tone="amber" />
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button onClick={save} disabled={saving} className="app-button app-button-primary">{saving ? "Opslaan..." : "Profiel opslaan"}</button>
-          <p className="text-xs text-[var(--app-text-muted)]">Voorkeurspositie, sterke punten en ontwikkelpunten worden samen opgeslagen.</p>
+          <p className="text-xs text-[var(--app-text-muted)]">Voorkeurspositie, sterkte, sterspeler-status, speeltijdgrenzen en ontwikkelpunten worden samen opgeslagen.</p>
         </div>
       </> : null}
     </div>

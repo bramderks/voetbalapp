@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-const MIN_PLAYERS = 5, MAX_PLAYERS = 11, MAX_BENCH = 2;
+const MIN_PLAYERS = 5, MAX_PLAYERS = 11, MAX_BENCH = 5;
 const VALID_ZONES = new Set(["FIELD", "BENCH", "POOL"]);
 type PositionInput = { playerId: number; zone: "FIELD" | "BENCH" | "POOL"; x: number; y: number; benchSlot: number | null };
 async function getMatch(id: number) {
@@ -32,12 +32,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     for (const p of rawPositions) {
       if (!Number.isInteger(p?.playerId) || seen.has(p.playerId) || !allowed.has(p.playerId) || !VALID_ZONES.has(p.zone)) continue;
       const zone = p.zone as PositionInput["zone"];
-      positions.push({ playerId: p.playerId, zone, x: Number.isFinite(p.x) ? Math.max(0, Math.min(100, p.x)) : 50, y: Number.isFinite(p.y) ? Math.max(0, Math.min(100, p.y)) : 50, benchSlot: zone === "BENCH" && (p.benchSlot === 1 || p.benchSlot === 2) ? p.benchSlot : null });
+      positions.push({ playerId: p.playerId, zone, x: Number.isFinite(p.x) ? Math.max(0, Math.min(100, p.x)) : 50, y: Number.isFinite(p.y) ? Math.max(0, Math.min(100, p.y)) : 50, benchSlot: zone === "BENCH" && (Number.isInteger(p.benchSlot) && p.benchSlot >= 1 && p.benchSlot <= MAX_BENCH) ? p.benchSlot : null });
       seen.add(p.playerId);
     }
-    if (positions.filter(p => p.zone === "FIELD").length > count) return NextResponse.json({ error: `Er mogen maximaal ${count} spelers op het veld staan.` }, { status: 400 });
+    if (positions.filter(p => p.zone === "FIELD").length !== count) return NextResponse.json({ error: `Er moeten precies ${count} spelers op het veld staan.` }, { status: 400 });
     const bench = positions.filter(p => p.zone === "BENCH");
-    if (bench.length > MAX_BENCH || new Set(bench.map(p => p.benchSlot)).size !== bench.length || bench.some(p => p.benchSlot === null)) return NextResponse.json({ error: "Er mogen maximaal twee wissels met unieke bankplekken zijn." }, { status: 400 });
+    if (bench.length > MAX_BENCH || new Set(bench.map(p => p.benchSlot)).size !== bench.length || bench.some(p => p.benchSlot === null)) return NextResponse.json({ error: "Er mogen maximaal vijf wissels met unieke bankplekken zijn." }, { status: 400 });
     await prisma.$transaction(async tx => {
       await tx.activity.update({ where: { id }, data: { tacticPlayerCount: count } });
       await tx.tacticPosition.deleteMany({ where: { activityId: id } });

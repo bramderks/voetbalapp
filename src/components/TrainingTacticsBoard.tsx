@@ -27,7 +27,7 @@ type DragState = {
 
 const MIN_PLAYERS = 5;
 const MAX_PLAYERS = 11;
-const MAX_BENCH = 2;
+const MAX_BENCH = 5;
 
 function clamp(value: number, min = 3, max = 97) {
   return Math.max(min, Math.min(max, value));
@@ -127,6 +127,38 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
   return Array.from(byId.values());
 }
 
+
+function presetCoordinates(playerCount: number, preset: string) {
+  const layouts: Record<string, Array<[number, number]>> = {
+    "1-2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
+    "1-2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
+    "1-3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+  };
+  if (playerCount === 6 && layouts[preset]) return layouts[preset];
+  const count = playerCount - 1;
+  const patterns: Record<number, number[]> = {
+    6:[2,1,2], 7:[2,2,2], 8:[3,2,2], 9:[3,3,2], 10:[4,3,2], 11:[4,3,3],
+  };
+  const rows = patterns[playerCount] ?? [Math.ceil(count/2),Math.floor(count/2)];
+  const coords: Array<[number,number]> = [];
+  rows.forEach((amount,row) => {
+    for(let i=0;i<amount;i++) coords.push([amount===1?50:20+i*(60/(amount-1)), 72-row*(48/Math.max(1,rows.length-1))]);
+  });
+  return coords;
+}
+function applyPreset(players: Player[], playerCount: number, keeperPlayerId: number | null | undefined, preset: string): Position[] {
+  const base = formationPositions(players, playerCount, keeperPlayerId);
+  const keeper = keeperPlayerId === undefined ? findKeeper(players) : players.find(p=>p.id===keeperPlayerId) ?? null;
+  const outfield = players.filter(p=>p.id!==keeper?.id);
+  const coords = presetCoordinates(playerCount,preset);
+  return base.map(position => {
+    if(position.playerId===keeper?.id) return {...position,zone:"FIELD" as const,x:50,y:91,benchSlot:null};
+    const index=outfield.findIndex(p=>p.id===position.playerId);
+    if(index>=0 && index<playerCount-1) return {...position,zone:"FIELD" as const,x:coords[index]?.[0]??50,y:coords[index]?.[1]??50,benchSlot:null};
+    return position;
+  });
+}
+
 export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
@@ -137,6 +169,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [formation, setFormation] = useState("AUTO");
 
   const playerMap = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
   const keeper = useMemo(() => keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null, [players, keeperPlayerId]);
@@ -197,6 +230,8 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     setPositions(next);
     void save(next, value);
   }
+
+  function chooseFormation(value: string) { setFormation(value); const next = applyPreset(players, playerCount, keeperPlayerId, value === "AUTO" ? "AUTO" : value); setPositions(next); void save(next, playerCount); }
 
   function resetFormation() {
     const next = formationPositions(players, playerCount, keeperPlayerId);
@@ -340,6 +375,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 ))}
               </select>
             </label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="1-2-1-2">1-2-1-2</option><option value="1-2-2-1">1-2-2-1</option><option value="1-3-1-1">1-3-1-1</option></>:<><option value="1-2-3-1">1-2-3-1</option><option value="1-3-2-1">1-3-2-1</option><option value="1-2-2-2">1-2-2-2</option></>}</select></label>
             <button type="button" onClick={resetFormation} disabled={saving} className="app-button app-button-secondary">↺ Opstelling wissen</button>
           </div>
         </div>
@@ -385,9 +421,9 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 <h3 className="font-bold">Wissels</h3>
                 <span className="text-sm font-bold text-[var(--app-text-muted)]">{benchPlayers.length}/{MAX_BENCH}</span>
               </div>
-              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Sleep maximaal 2 spelers naar de bank.</p>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {[1, 2].map((slot) => {
+              <p className="mt-1 text-xs text-[var(--app-text-muted)]">Sleep maximaal 5 spelers naar de bank.</p>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Array.from({length: MAX_BENCH},(_,index)=>index+1).map((slot) => {
                   const position = benchPlayers.find((item) => item.benchSlot === slot);
                   const player = position ? playerMap.get(position.playerId) : null;
                   return (
