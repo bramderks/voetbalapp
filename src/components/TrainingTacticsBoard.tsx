@@ -262,7 +262,8 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     if (!drag || drag.pointerId !== event.pointerId) return;
     const draggedId = drag.playerId;
     const source = positions.find((position) => position.playerId === draggedId);
-    const hit = document.elementFromPoint(event.clientX, event.clientY);\n    const targetElement = hit instanceof Element ? hit.closest<HTMLElement>("[data-player-id]") : null;
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const targetElement = hit instanceof Element ? hit.closest<HTMLElement>("[data-player-id]") : null;
     const targetId = targetElement ? Number(targetElement.dataset.playerId) : null;
     const target = targetId ? positions.find((position) => position.playerId === targetId) : null;
 
