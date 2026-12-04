@@ -16,7 +16,12 @@ function getDateTwoDaysAgo(): string {
   return `${year}-${month}-${day}`;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Niet geautoriseerd." }, { status: 401 });
+  }
+
   try {
     const cutoffDate = getDateTwoDaysAgo();
 
