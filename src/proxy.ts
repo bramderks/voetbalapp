@@ -1,7 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyTeamSession, teamSessionCookieName, teamSessionMaxAge, createTeamSession } from "@/lib/team-session";
+import prisma from "@/lib/prisma";
 
-export function proxy(request: NextRequest) {
+async function resourceIsInTeam(pathname: string, teamId: number) {
+  const match = pathname.match(/^\/api\/(activities|players|match|training|match-plan)\/(\d+)(?:\/.*)?$/);
+  if (match) {
+    const id = Number(match[2]);
+    const resource = match[1];
+    if (resource === "players") return Boolean(await prisma.player.findFirst({ where: { id, teamId }, select: { id: true } }));
+    if (resource === "activities" || resource === "match" || resource === "training" || resource === "match-plan") {
+      const activity = await prisma.activity.findFirst({ where: { id, teamId }, select: { id: true } });
+      if (activity) return true;
+      if (resource === "match-plan") {
+        return Boolean(await prisma.matchPlan.findFirst({ where: { id, activity: { teamId } }, select: { id: true } }));
+      }
+      return false;
+    }
+  }
+
+  const statMatch = pathname.match(/^\/api\/match\/stat\/(\d+)$/);
+  if (statMatch) return Boolean(await prisma.matchStat.findFirst({ where: { id: Number(statMatch[1]), activity: { teamId } }, select: { id: true } }));
+
+  const attendanceMatch = pathname.match(/^\/api\/attendance\/byActivity\/(\d+)$/);
+  if (attendanceMatch) return Boolean(await prisma.activity.findFirst({ where: { id: Number(attendanceMatch[1]), teamId }, select: { id: true } }));
+
+  return true;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
   if (pathname === "/api/teams" || pathname === "/api/team-access" || pathname === "/api/team-access/setup") return NextResponse.next();
 
@@ -17,9 +43,34 @@ export function proxy(request: NextRequest) {
   const teamPage = pathname.match(/^\/team\/(\d+)/);
   if (teamPage && Number(teamPage[1]) !== session.teamId) return NextResponse.redirect(new URL(`/team/${session.teamId}`, request.url));
 
+  const statsTeam = pathname.match(/^\/api\/stats\/(\d+)$/);
+  const pathTeamId = statsTeam ? Number(statsTeam[1]) : null;
   const queryTeamId = searchParams.get("teamId");
-  if (queryTeamId && Number(queryTeamId) !== session.teamId) {
+  if ((queryTeamId && Number(queryTeamId) !== session.teamId) || (pathTeamId && pathTeamId !== session.teamId)) {
     return pathname.startsWith("/api/") ? NextResponse.json({ error: "Geen toegang tot dit team." }, { status: 403 }) : NextResponse.redirect(new URL(`/team/${session.teamId}`, request.url));
+  }
+
+  if (pathname.startsWith("/api/")) {
+    try {
+      if (!await resourceIsInTeam(pathname, session.teamId)) return NextResponse.json({ error: "Gegevens niet gevonden voor dit team." }, { status: 404 });
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+        const body = await request.clone().json().catch(() => null);
+        if (body && body.teamId !== undefined && Number(body.teamId) !== session.teamId) {
+          return NextResponse.json({ error: "Geen toegang tot dit team." }, { status: 403 });
+        }
+        if (body?.activityId !== undefined) {
+          const activity = await prisma.activity.findFirst({ where: { id: Number(body.activityId), teamId: session.teamId }, select: { id: true } });
+          if (!activity) return NextResponse.json({ error: "Activiteit hoort niet bij dit team." }, { status: 403 });
+        }
+        if (body?.playerId !== undefined) {
+          const player = await prisma.player.findFirst({ where: { id: Number(body.playerId), teamId: session.teamId }, select: { id: true } });
+          if (!player) return NextResponse.json({ error: "Speler hoort niet bij dit team." }, { status: 403 });
+        }
+      }
+    } catch (error) {
+      console.error("Team authorization check failed:", error);
+      return NextResponse.json({ error: "Toegangscontrole kon niet worden uitgevoerd." }, { status: 500 });
+    }
   }
 
   const response = NextResponse.next();
