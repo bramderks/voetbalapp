@@ -1,24 +1,70 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
-type Profile = { id: number; name: string; strengths: string[]; developmentPoints: string[] };
+type TimelineItem = {
+  id: number;
+  date: string;
+  type: "TRAINING" | "MATCH";
+  opponent: string | null;
+  attendance: boolean | null;
+  goals: number | null;
+  assists: number | null;
+};
+type Profile = {
+  id: number;
+  name: string;
+  teamId: number;
+  strengths: string[];
+  developmentPoints: string[];
+  stats: {
+    trainingTotal: number;
+    trainingPresent: number;
+    trainingPercentage: number;
+    matchesTotal: number;
+    matchesPresent: number;
+    matchPercentage: number;
+    goals: number;
+    assists: number;
+  };
+  timeline: TimelineItem[];
+};
+
 const strengthPresets = ["Snelheid", "Passing", "Dribbelen", "Afwerken", "Inzicht", "Verdedigen", "Duelkracht", "Conditie", "Positiespel", "Coaching", "Eén-tegen-één", "Balcontrole"];
 const developmentPresets = ["Eerste aanname", "Kijken vóór aannemen", "Linkerbeen", "Rechterbeen", "Terugverdedigen", "Vrijlopen", "Keuzes maken", "Communicatie", "Afwerken", "Omschakeling", "Samenspel", "Positie kiezen"];
 
-function TagEditor({ title, tags, presets, onChange, tone }: { title: string; tags: string[]; presets: string[]; onChange: (tags: string[]) => void; tone: "green" | "amber" }) {
+function formatDate(value: string) {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function TagEditor({ title, description, tags, presets, onChange, tone }: {
+  title: string; description: string; tags: string[]; presets: string[];
+  onChange: (tags: string[]) => void; tone: "green" | "amber";
+}) {
   const [custom, setCustom] = useState("");
   const active = tone === "green" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-amber-300 bg-amber-50 text-amber-800";
-  function toggle(tag: string) { onChange(tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag]); }
-  function addCustom() { const value = custom.trim(); if (value && !tags.some((tag) => tag.toLowerCase() === value.toLowerCase())) onChange([...tags, value]); setCustom(""); }
+  function toggle(tag: string) {
+    onChange(tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag].slice(0, 30));
+  }
+  function addCustom() {
+    const value = custom.trim();
+    if (value && value.length <= 40 && !tags.some((tag) => tag.toLowerCase() === value.toLowerCase()) && tags.length < 30) onChange([...tags, value]);
+    setCustom("");
+  }
   return <section className="app-card p-5">
-    <h2 className="text-lg font-bold">{title}</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Selecteer bestaande tags of voeg zelf een tag toe.</p>
+    <h2 className="text-lg font-bold">{title}</h2>
+    <p className="mt-1 text-sm text-[var(--app-text-muted)]">{description}</p>
     <div className="mt-4 flex flex-wrap gap-2">
       {presets.map((tag) => <button key={tag} type="button" onClick={() => toggle(tag)} className={`rounded-full border px-3 py-2 text-sm font-semibold ${tags.includes(tag) ? active : "border-[var(--app-border)] bg-white text-[var(--app-text-muted)]"}`}>{tags.includes(tag) ? "✓ " : "+ "}{tag}</button>)}
       {tags.filter((tag) => !presets.includes(tag)).map((tag) => <button key={tag} type="button" onClick={() => toggle(tag)} className={`rounded-full border px-3 py-2 text-sm font-semibold ${active}`}>✓ {tag} ×</button>)}
     </div>
-    <div className="mt-4 flex gap-2"><input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} maxLength={40} placeholder="Eigen tag toevoegen..." className="app-input" /><button type="button" onClick={addCustom} disabled={!custom.trim()} aria-label="Eigen tag toevoegen" className="app-button app-button-primary shrink-0">＋</button></div>
+    <div className="mt-4 flex gap-2">
+      <input value={custom} onChange={(event) => setCustom(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustom(); } }} maxLength={40} placeholder="Eigen tag toevoegen..." className="app-input" />
+      <button type="button" onClick={addCustom} disabled={!custom.trim() || tags.length >= 30} aria-label="Eigen tag toevoegen" className="app-button app-button-primary shrink-0">＋</button>
+    </div>
+    <p className="mt-2 text-xs text-[var(--app-text-muted)]">{tags.length}/30 tags</p>
   </section>;
 }
 
@@ -30,27 +76,122 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/players?teamId=" + encodeURIComponent(id), { cache: "no-store" }).then(async (r) => {
-      const data = await r.json(); if (!r.ok) throw new Error(data?.error ?? "Spelers konden niet worden geladen.");
-      const found = data.find((p: Profile) => p.id === Number(playerId)); if (!found) throw new Error("Speler niet gevonden.");
-      if (!cancelled) { setProfile(found); setStrengths(found.strengths ?? []); setDevelopmentPoints(found.developmentPoints ?? []); }
-    }).catch((e: unknown) => { if (!cancelled) setMessage(e instanceof Error ? e.message : "Er ging iets mis."); }).finally(() => { if (!cancelled) setLoading(false); });
+    async function load() {
+      try {
+        const response = await fetch(`/api/players/${encodeURIComponent(playerId)}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.error ?? "Spelersprofiel kon niet worden geladen.");
+        if (String(data.teamId) !== id) throw new Error("Deze speler hoort niet bij dit team.");
+        if (!cancelled) {
+          setProfile(data as Profile);
+          setStrengths(data.strengths ?? []);
+          setDevelopmentPoints(data.developmentPoints ?? []);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Spelersprofiel kon niet worden geladen.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
     return () => { cancelled = true; };
   }, [id, playerId]);
+
   async function save() {
-    if (!profile || saving) return; setSaving(true); setMessage("");
+    if (!profile || saving) return;
+    setSaving(true); setMessage(""); setError("");
     try {
-      const r = await fetch(`/api/players/${profile.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ strengths, developmentPoints }) });
-      const data = await r.json(); if (!r.ok) throw new Error(data?.error ?? "Opslaan is mislukt.");
-      setProfile(data); setMessage("Profiel opgeslagen.");
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Opslaan is mislukt."); } finally { setSaving(false); }
+      const response = await fetch(`/api/players/${profile.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strengths, developmentPoints }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error ?? "Opslaan is mislukt.");
+      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints } : current);
+      setMessage("Profiel en tags opgeslagen.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Opslaan is mislukt.");
+    } finally {
+      setSaving(false);
+    }
   }
-  return <main className="app-page"><div className="app-container max-w-3xl"><Link href={`/team/${id}/spelers`} className="app-button app-button-secondary">← Terug naar spelers</Link>
-    {loading ? <div className="app-card mt-6 p-5">Spelersprofiel laden...</div> : profile ? <>
-      <header className="my-7"><p className="text-sm font-bold uppercase tracking-widest text-[var(--app-green)]">Spelersprofiel</p><h1 className="mt-2 text-3xl font-bold">{profile.name}</h1><p className="mt-2 text-sm text-[var(--app-text-muted)]">Deze kenmerken kunnen worden meegenomen in wedstrijdadvies en wisselkeuzes.</p></header>
-      <div className="space-y-4"><TagEditor title="Sterke punten" tags={strengths} presets={strengthPresets} onChange={setStrengths} tone="green" /><TagEditor title="Ontwikkelpunten" tags={developmentPoints} presets={developmentPresets} onChange={setDevelopmentPoints} tone="amber" /></div>
-      <div className="mt-5 flex flex-wrap items-center gap-3"><button onClick={save} disabled={saving} className="app-button app-button-primary">{saving ? "Opslaan..." : "Profiel opslaan"}</button>{message && <p role="status" className="text-sm text-[var(--app-text-muted)]">{message}</p>}</div>
-    </> : <p className="mt-6 text-sm text-red-600">{message || "Speler niet gevonden."}</p>}</div></main>;
+
+  const matchTimeline = useMemo(() => profile?.timeline.filter((item) => item.type === "MATCH") ?? [], [profile]);
+  const maxContribution = Math.max(1, ...matchTimeline.map((item) => (item.goals ?? 0) + (item.assists ?? 0)));
+
+  return <main className="app-page">
+    <div className="app-container max-w-5xl">
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/team/${id}`} className="app-button app-button-secondary">← Teamdashboard</Link>
+        <Link href={`/team/${id}/spelers`} className="app-button app-button-secondary">Alle spelers</Link>
+        <Link href={`/team/${id}/statistieken`} className="app-button app-button-secondary">Teamstatistieken →</Link>
+      </div>
+      {loading ? <div className="app-card mt-6 p-6 text-sm text-[var(--app-text-muted)]">Spelersprofiel laden...</div> : error && !profile ? <div role="alert" className="app-card mt-6 p-6 text-sm text-red-700">{error}</div> : profile ? <>
+        <header className="my-7">
+          <p className="text-sm font-bold uppercase tracking-widest text-[var(--app-green)]">Spelersdossier</p>
+          <h1 className="mt-2 text-3xl font-bold">{profile.name}</h1>
+          <p className="mt-2 text-sm text-[var(--app-text-muted)]">Statistieken, aanwezigheid, sterke punten en persoonlijke ontwikkeldoelen op één plek.</p>
+        </header>
+
+        {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {message && <p role="status" className="mb-4 rounded-xl bg-[var(--app-green-light)] p-3 text-sm text-[var(--app-green-dark)]">{message}</p>}
+
+        <section className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            ["Trainingen", `${profile.stats.trainingPresent}/${profile.stats.trainingTotal}`, `${profile.stats.trainingPercentage}% aanwezig`],
+            ["Wedstrijden", `${profile.stats.matchesPresent}/${profile.stats.matchesTotal}`, `${profile.stats.matchPercentage}% aanwezig`],
+            ["Doelpunten", String(profile.stats.goals), "Geregistreerd"],
+            ["Assists", String(profile.stats.assists), "Geregistreerd"],
+            ["Bijdragen", String(profile.stats.goals + profile.stats.assists), "Goals + assists"],
+          ].map(([label, value, sub]) => <article key={label} className="app-card p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--app-text-muted)]">{label}</p>
+            <p className="mt-2 text-2xl font-extrabold text-[var(--app-green)]">{value}</p>
+            <p className="mt-1 text-xs text-[var(--app-text-muted)]">{sub}</p>
+          </article>)}
+        </section>
+
+        <section className="app-card mb-5 p-5">
+          <h2 className="text-lg font-bold">Ontwikkelcurve wedstrijdbijdrage</h2>
+          <p className="mt-1 text-sm text-[var(--app-text-muted)]">Per afgesloten wedstrijd: doelpunten en assists samen. Dit geeft een prestatieverloop, geen automatische beoordeling van voetbalkwaliteit.</p>
+          {matchTimeline.length === 0 ? <p className="mt-4 rounded-xl bg-[var(--app-background)] p-4 text-sm text-[var(--app-text-muted)]">Er zijn nog geen afgesloten wedstrijden om een verloop te tonen.</p> : <>
+            <div className="mt-5 flex h-40 items-end gap-2 overflow-x-auto border-b border-[var(--app-border)] pb-2">
+              {matchTimeline.map((item) => {
+                const total = (item.goals ?? 0) + (item.assists ?? 0);
+                return <div key={item.id} className="flex h-full min-w-10 flex-1 flex-col items-center justify-end gap-1" title={`${formatDate(item.date)}: ${item.goals ?? 0} goals, ${item.assists ?? 0} assists`}>
+                  <span className="text-xs font-bold">{total}</span>
+                  <div className="w-full max-w-12 rounded-t-md bg-[var(--app-green)]" style={{ height: `${Math.max(6, total / maxContribution * 100)}%` }} />
+                  <span className="text-[10px] text-[var(--app-text-muted)]">{formatDate(item.date).split(" ")[0]}</span>
+                </div>;
+              })}
+            </div>
+            <p className="mt-3 text-xs text-[var(--app-text-muted)]">Elke balk is één wedstrijd; de cijfers erboven zijn goals + assists.</p>
+          </>}
+        </section>
+
+        <section className="mb-5 app-card p-5">
+          <h2 className="text-lg font-bold">Aanwezigheid en wedstrijdhistorie</h2>
+          <div className="mt-4 divide-y divide-[var(--app-border)]">
+            {profile.timeline.length === 0 ? <p className="py-3 text-sm text-[var(--app-text-muted)]">Nog geen afgesloten trainingen of wedstrijden.</p> : [...profile.timeline].reverse().map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div><p className="font-semibold capitalize">{formatDate(item.date)} · {item.type === "TRAINING" ? "Training" : `Wedstrijd ${item.opponent ? `tegen ${item.opponent}` : ""}`}</p><p className="mt-1 text-xs text-[var(--app-text-muted)]">{item.attendance === true ? "Aanwezig" : item.attendance === false ? "Afwezig" : "Aanwezigheid niet geregistreerd"}</p></div>
+              {item.type === "MATCH" && <span className="rounded-lg bg-[var(--app-green-light)] px-3 py-2 text-sm font-bold text-[var(--app-green-dark)]">{item.goals ?? 0} goals · {item.assists ?? 0} assists</span>}
+            </div>)}
+          </div>
+        </section>
+
+        <div className="space-y-4">
+          <TagEditor title="Sterke punten" description="Wat gaat deze speler al goed af? Gebruik de tags als profielkenmerken voor training en wedstrijdadvies." tags={strengths} presets={strengthPresets} onChange={setStrengths} tone="green" />
+          <TagEditor title="Ontwikkelpunten" description="Welke onderdelen wil je gericht trainen? Voeg ook eigen ontwikkeldoelen toe." tags={developmentPoints} presets={developmentPresets} onChange={setDevelopmentPoints} tone="amber" />
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button onClick={save} disabled={saving} className="app-button app-button-primary">{saving ? "Opslaan..." : "Profiel en tags opslaan"}</button>
+          <p className="text-xs text-[var(--app-text-muted)]">Wijzigingen aan tags worden pas opgeslagen na deze knop.</p>
+        </div>
+      </> : null}
+    </div>
+  </main>;
 }
