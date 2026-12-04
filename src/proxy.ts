@@ -29,7 +29,7 @@ async function resourceIsInTeam(pathname: string, teamId: number) {
 
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  if (pathname === "/api/teams" || pathname === "/api/team-access" || pathname === "/api/team-access/setup" || pathname === "/api/activities/lock") return NextResponse.next();
+  if (pathname === "/api/teams" || pathname === "/api/team-access" || pathname === "/api/team-access/setup" || pathname === "/api/activities/lock" || pathname.startsWith("/api/parent-auth/") || pathname.startsWith("/api/parent/")) return NextResponse.next();
 
   const session = verifyTeamSession(request.cookies.get(teamSessionCookieName)?.value);
   if (!session) {
