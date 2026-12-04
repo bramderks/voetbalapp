@@ -18,6 +18,7 @@ type Profile = {
   teamId: number;
   strengths: string[];
   developmentPoints: string[];
+  preferredPosition: string | null;
   stats: {
     trainingTotal: number;
     trainingPresent: number;
@@ -73,6 +74,7 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
   const [profile, setProfile] = useState<Profile | null>(null);
   const [strengths, setStrengths] = useState<string[]>([]);
   const [developmentPoints, setDevelopmentPoints] = useState<string[]>([]);
+  const [preferredPosition, setPreferredPosition] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -90,6 +92,7 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
           setProfile(data as Profile);
           setStrengths(data.strengths ?? []);
           setDevelopmentPoints(data.developmentPoints ?? []);
+          setPreferredPosition(data.preferredPosition ?? "");
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Spelersprofiel kon niet worden geladen.");
@@ -108,11 +111,11 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
       const response = await fetch(`/api/players/${profile.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ strengths, developmentPoints }),
+        body: JSON.stringify({ strengths, developmentPoints, preferredPosition: preferredPosition || null }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Opslaan is mislukt.");
-      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints } : current);
+      setProfile((current) => current ? { ...current, strengths: data.strengths, developmentPoints: data.developmentPoints, preferredPosition: data.preferredPosition } : current);
       setMessage("Profiel en tags opgeslagen.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Opslaan is mislukt.");
@@ -183,13 +186,24 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
           </div>
         </section>
 
+        <section className="app-card mb-5 p-5">
+          <h2 className="text-lg font-bold">Voorkeurspositie</h2>
+          <p className="mt-1 text-sm text-[var(--app-text-muted)]">Deze positie gebruikt de opstelling en het AI-wedstrijdadvies als voorkeur. De trainer kan altijd afwijken.</p>
+          <label className="mt-4 block text-sm font-semibold">Positie<select className="app-input mt-2" value={preferredPosition} onChange={(event) => setPreferredPosition(event.target.value)}>
+            <option value="">Geen voorkeur ingesteld</option>
+            <option value="KEEPER">Keeper</option>
+            <option value="VERDEDIGER">Verdediger</option>
+            <option value="MIDDENVELDER">Middenvelder</option>
+            <option value="AANVALLER">Aanvaller</option>
+          </select></label>
+        </section>
         <div className="space-y-4">
           <TagEditor title="Sterke punten" description="Wat gaat deze speler al goed af? Gebruik de tags als profielkenmerken voor training en wedstrijdadvies." tags={strengths} presets={strengthPresets} onChange={setStrengths} tone="green" />
           <TagEditor title="Ontwikkelpunten" description="Welke onderdelen wil je gericht trainen? Voeg ook eigen ontwikkeldoelen toe." tags={developmentPoints} presets={developmentPresets} onChange={setDevelopmentPoints} tone="amber" />
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button onClick={save} disabled={saving} className="app-button app-button-primary">{saving ? "Opslaan..." : "Profiel en tags opslaan"}</button>
-          <p className="text-xs text-[var(--app-text-muted)]">Wijzigingen aan tags worden pas opgeslagen na deze knop.</p>
+          <button onClick={save} disabled={saving} className="app-button app-button-primary">{saving ? "Opslaan..." : "Profiel opslaan"}</button>
+          <p className="text-xs text-[var(--app-text-muted)]">Voorkeurspositie, sterke punten en ontwikkelpunten worden samen opgeslagen.</p>
         </div>
       </> : null}
     </div>
