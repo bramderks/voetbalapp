@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-type AdvicePlayer = { id:number; name:string; strengths:string[]; developmentPoints:string[]; stats:{goals:number;assists:number}[] };
+type AdvicePlayer = { id:number; name:string; strengths:string[]; developmentPoints:string[]; matchStats:{goals:number;assists:number}[] };
 export async function POST(request:Request) {
   try {
     const body=await request.json();
@@ -10,7 +10,7 @@ export async function POST(request:Request) {
     if(!Number.isInteger(matchId)||matchId<=0)return NextResponse.json({error:"Selecteer een geldige wedstrijd."},{status:400});
     const match=await prisma.activity.findFirst({where:{id:matchId,type:"MATCH"},include:{team:true}});
     if(!match)return NextResponse.json({error:"Wedstrijd niet gevonden."},{status:404});
-    const players=await prisma.player.findMany({where:{teamId:match.teamId},select:{id:true,name:true,strengths:true,developmentPoints:true,stats:{select:{goals:true,assists:true}}}});
+    const players=await prisma.player.findMany({where:{teamId:match.teamId},select:{id:true,name:true,strengths:true,developmentPoints:true,matchStats:{where:{activity:{locked:true,type:"MATCH"}},select:{goals:true,assists:true}}}});
     const tactics=await prisma.tacticPosition.findMany({where:{activityId:matchId},include:{player:{select:{name:true}}},orderBy:{zone:"asc"}});
     const selected=new Set<number>([...(Array.isArray(body.starters)?body.starters:[]),...(Array.isArray(body.substitutes)?body.substitutes:[])]);
     const relevant:AdvicePlayer[]=players.filter((p:AdvicePlayer)=>selected.has(p.id));
@@ -24,8 +24,8 @@ export async function POST(request:Request) {
       .map((player:AdvicePlayer) => ({
         ...player,
         seasonTotals: {
-          goals: player.stats.reduce((total:number, stat:{goals:number}) => total + stat.goals, 0),
-          assists: player.stats.reduce((total:number, stat:{assists:number}) => total + stat.assists, 0),
+          goals: player.matchStats.reduce((total:number, stat:{goals:number}) => total + stat.goals, 0),
+          assists: player.matchStats.reduce((total:number, stat:{assists:number}) => total + stat.assists, 0),
         },
       }));
     const starterPlayers = toAdvicePlayers(Array.isArray(body.starters) ? body.starters : []);
