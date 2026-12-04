@@ -33,6 +33,7 @@ model Player {
   strengths         String[] @default([])
   developmentPoints String[] @default([])
   preferredPosition String?
+  preferredPosition2 String?
   isStarPlayer Boolean @default(false)
   skillRating Int @default(3)
   minMatchMinutes Int?
