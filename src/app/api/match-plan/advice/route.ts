@@ -14,10 +14,10 @@ export async function POST(request:Request) {
     const tactics=await prisma.tacticPosition.findMany({where:{activityId:matchId},include:{player:{select:{name:true}}},orderBy:{zone:"asc"}});
     const selected=new Set<number>([...(Array.isArray(body.starters)?body.starters:[]),...(Array.isArray(body.substitutes)?body.substitutes:[])]);
     const relevant:AdvicePlayer[]=players.filter((p:AdvicePlayer)=>selected.has(p.id));
-    const key=process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_OIDC_TOKEN;
-    if(!key)return NextResponse.json({error:"AI Gateway-authenticatie ontbreekt in deze omgeving. Gebruik een Vercel-deployment of configureer AI_GATEWAY_API_KEY."},{status:503});
+    const key=process.env.AI_GATEWAY_API_KEY;
+    if(!key)return NextResponse.json({error:"AI is nog niet geactiveerd: de productieomgeving mist AI_GATEWAY_API_KEY. Koppel een Vercel AI Gateway-sleutel aan het project om wedstrijdadvies te genereren."},{status:503});
     const endpoint="https://ai-gateway.vercel.sh/v1/chat/completions";
-    const model=process.env.AI_GATEWAY_MODEL ?? "openai/gpt-5.6-luna";
+    const model=process.env.AI_GATEWAY_MODEL ?? "openai/gpt-6";
     const toAdvicePlayers = (ids: unknown[]): Array<AdvicePlayer & {seasonTotals:{goals:number;assists:number}}> => ids
       .map((rawId:unknown) => relevant.find((player:AdvicePlayer) => player.id === Number(rawId)))
       .filter((player): player is AdvicePlayer => Boolean(player))
