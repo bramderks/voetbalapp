@@ -246,7 +246,17 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       </section>
       <section className="app-card mt-4 p-5"><h2 className="text-lg font-bold">2. Wedstrijdinstellingen</h2><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm font-semibold">Aantal helften<select className="app-input mt-2" value={settings.halves} onChange={e=>update("halves",Number(e.target.value))}><option value={2}>2 helften</option><option value={4}>4 kwarten</option></select></label>
-        <label className="text-sm font-semibold">Minuten per helft<input className="app-input mt-2" type="number" min="1" max="120" inputMode="numeric" value={settings.minutesPerHalf} onChange={e=>{const value=e.target.value;if(value==="")update("minutesPerHalf",0);else update("minutesPerHalf",Math.max(1,Math.min(120,Number(value))))}}/></label>
+        <div className="text-sm font-semibold">
+          <label htmlFor="minutes-per-half" className="block">Minuten per helft</label>
+          <div className="mt-2 flex items-stretch gap-2">
+            <input id="minutes-per-half" className="app-input min-w-0 flex-1" type="number" inputMode="decimal" min="0.5" max="120" step="0.5" value={settings.minutesPerHalf} onChange={e=>{const value=e.target.value;if(value==="")return;const parsed=Number(value);if(Number.isFinite(parsed))update("minutesPerHalf",Math.max(0.5,Math.min(120,Math.round(parsed*2)/2)))}}/>
+            <div className="grid grid-rows-2 gap-1">
+              <button type="button" aria-label="Halve minuut erbij" title="0,5 minuut erbij" onClick={()=>update("minutesPerHalf",Math.min(120,Math.round((settings.minutesPerHalf+0.5)*2)/2))} className="flex min-w-11 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-background)] px-3 text-lg font-bold">▲</button>
+              <button type="button" aria-label="Halve minuut eraf" title="0,5 minuut eraf" disabled={settings.minutesPerHalf<=0.5} onClick={()=>update("minutesPerHalf",Math.max(0.5,Math.round((settings.minutesPerHalf-0.5)*2)/2))} className="flex min-w-11 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-background)] px-3 text-lg font-bold disabled:opacity-40">▼</button>
+            </div>
+          </div>
+          <p className="mt-1 text-xs font-normal text-[var(--app-text-muted)]">Verhoog of verlaag per 0,5 minuut.</p>
+        </div>
         <label className="text-sm font-semibold">Spelers op het veld<input className="app-input mt-2" type="number" min="5" max="11" value={settings.onField} onChange={e=>changeFieldCount(Math.max(5,Math.min(11,Number(e.target.value))))}/></label>
         <label className="text-sm font-semibold">Wisselen om de<input className="app-input mt-2" type="number" min="1" max="30" value={settings.intervalMinutes} onChange={e=>update("intervalMinutes",Math.max(1,Math.min(30,Number(e.target.value))))}/><span className="ml-1">minuten</span></label>
         <label className="text-sm font-semibold">Wedstrijddoel<select className="app-input mt-2" value={settings.priority} onChange={e=>update("priority",e.target.value as Settings["priority"])}><option value="balanced">Speeltijd verdelen</option><option value="strongest">Sterkste opstelling</option><option value="development">Spelersontwikkeling</option></select></label>
