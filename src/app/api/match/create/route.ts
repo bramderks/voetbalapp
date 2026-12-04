@@ -21,7 +21,9 @@ export async function POST(req: Request) {
         ? body.home
         : null;
 
-    const requestedTeamId = Number(body.teamId);
+    const teamId = Number(req.headers.get("x-voetbalapp-team-id"));
+    if (!Number.isInteger(teamId) || teamId <= 0) return NextResponse.json({ error: "Teamtoegang ontbreekt." }, { status: 401 });
+    if (body.teamId !== undefined && Number(body.teamId) !== teamId) return NextResponse.json({ error: "Geen toegang tot dit team." }, { status: 403 });
 
     if (!date || !startTime || !endTime) {
       return NextResponse.json(
@@ -30,29 +32,6 @@ export async function POST(req: Request) {
         },
         { status: 400 }
       );
-    }
-
-    let teamId: number;
-
-    if (Number.isInteger(requestedTeamId) && requestedTeamId > 0) {
-      teamId = requestedTeamId;
-    } else {
-      const team = await prisma.team.findFirst({
-        orderBy: {
-          id: "asc",
-        },
-      });
-
-      if (!team) {
-        return NextResponse.json(
-          {
-            error: "Er is nog geen team aangemaakt.",
-          },
-          { status: 400 }
-        );
-      }
-
-      teamId = team.id;
     }
 
     const team = await prisma.team.findUnique({
