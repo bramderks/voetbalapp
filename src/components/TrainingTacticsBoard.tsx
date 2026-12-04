@@ -239,13 +239,6 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     void save(next, playerCount);
   }
 
-  function positionForPointer(rect: DOMRect, clientX: number, clientY: number) {
-    return {
-      x: clamp(((clientX - rect.left) / rect.width) * 100),
-      y: clamp(((clientY - rect.top) / rect.height) * 100),
-    };
-  }
-
   function beginDrag(event: React.PointerEvent, playerId: number) {
     if (saving) return;
     event.preventDefault();
