@@ -146,3 +146,65 @@ model MatchStat {
   @@index([activityId])
   @@index([playerId])
 }
+
+
+model ParentAccount {
+  id        Int      @id @default(autoincrement())
+  phone     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  links     ParentPlayer[]
+  responses ParentPollResponse[]
+}
+
+model ParentPlayer {
+  parentId Int
+  playerId Int
+  parent   ParentAccount @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  player   Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  @@id([parentId, playerId])
+  @@index([playerId])
+}
+
+model ParentOtp {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+}
+
+model ParentPoll {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  title       String
+  description String?
+  type        String   @default("CUSTOM")
+  activityId  Int?
+  options     String[]
+  closesAt    DateTime?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  responses   ParentPollResponse[]
+  @@index([teamId, active])
+}
+
+model ParentPollResponse {
+  id        Int      @id @default(autoincrement())
+  pollId    Int
+  parentId  Int
+  playerId  Int
+  answer    String
+  note      String?
+  updatedAt DateTime @updatedAt
+  poll      ParentPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  parent    ParentAccount @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  player    Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  @@unique([pollId, parentId, playerId])
+  @@index([pollId])
+  @@index([playerId])
+}
