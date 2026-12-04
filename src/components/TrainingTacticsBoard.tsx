@@ -324,7 +324,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         {message && <div className="mt-4 rounded-xl bg-slate-50 px-4 py-2 text-sm font-medium text-[var(--app-text-muted)]">{message}{saving ? " …" : ""}</div>}
 
         <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
-          <div ref={fieldRef} onPointerMove={moveDrag} className="relative aspect-[3/4] w-full touch-none overflow-hidden rounded-2xl border-4 border-white bg-emerald-600 shadow-inner sm:aspect-[4/5]">
+          <div ref={fieldRef} onPointerMove={moveDrag} onPointerUp={endDrag} className="relative aspect-[3/4] w-full touch-none overflow-hidden rounded-2xl border-4 border-white bg-emerald-600 shadow-inner sm:aspect-[4/5]">
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(255,255,255,0.03)_0,rgba(255,255,255,0.03)_50%,rgba(0,0,0,0.04)_50%,rgba(0,0,0,0.04)_100%)] bg-[length:100%_25%]" />
             <div className="absolute inset-[3%] rounded-sm border-2 border-white/90" />
             <div className="absolute left-[3%] right-[3%] top-1/2 border-t-2 border-white/90" />
