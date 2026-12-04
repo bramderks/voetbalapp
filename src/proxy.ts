@@ -29,7 +29,7 @@ async function resourceIsInTeam(pathname: string, teamId: number) {
 
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  if (pathname === "/api/teams" || pathname === "/api/team-access" || pathname === "/api/team-access/setup") return NextResponse.next();
+  if (pathname === "/api/teams" || pathname === "/api/team-access" || pathname === "/api/team-access/setup" || pathname === "/api/activities/lock") return NextResponse.next();
 
   const session = verifyTeamSession(request.cookies.get(teamSessionCookieName)?.value);
   if (!session) {
@@ -69,6 +69,10 @@ export async function proxy(request: NextRequest) {
           const activity = await prisma.activity.findFirst({ where: { id: Number(body.activityId), teamId: session.teamId }, select: { id: true } });
           if (!activity) return NextResponse.json({ error: "Activiteit hoort niet bij dit team." }, { status: 403 });
         }
+        if (pathname === "/api/players/delete" && body?.id !== undefined) {
+          const player = await prisma.player.findFirst({ where: { id: Number(body.id), teamId: session.teamId }, select: { id: true } });
+          if (!player) return NextResponse.json({ error: "Speler hoort niet bij dit team." }, { status: 403 });
+        }
         if (body?.playerId !== undefined) {
           const player = await prisma.player.findFirst({ where: { id: Number(body.playerId), teamId: session.teamId }, select: { id: true } });
           if (!player) return NextResponse.json({ error: "Speler hoort niet bij dit team." }, { status: 403 });
@@ -80,7 +84,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const response = NextResponse.next();
+  const forwardedHeaders = new Headers(request.headers);
+  forwardedHeaders.set("x-voetbalapp-team-id", String(session.teamId));
+  const response = NextResponse.next({ request: { headers: forwardedHeaders } });
   response.cookies.set(teamSessionCookieName, createTeamSession(session.teamId), {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
     path: "/", maxAge: teamSessionMaxAge,
