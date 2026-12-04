@@ -165,6 +165,7 @@ model ParentAccount {
   createdAt DateTime @default(now())
   links     ParentPlayer[]
   responses ParentPollResponse[]
+  dutyAssignments TeamDutyAssignment[]
 }
 
 model ParentPlayer {
