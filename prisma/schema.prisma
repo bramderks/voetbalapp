@@ -6,4 +6,13 @@ model Team {
 
   players    Player[]
   activities Activity[]
+  accessLock TeamAccessLock?
+}
+
+model TeamAccessLock {
+  teamId Int @id
+  failedAttempts Int @default(0)
+  lockedUntil DateTime?
+  updatedAt DateTime @updatedAt
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
 }
