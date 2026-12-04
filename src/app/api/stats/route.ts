@@ -4,9 +4,12 @@ import prisma from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const teamId = Number(request.headers.get("x-voetbalapp-team-id"));
+    if (!Number.isInteger(teamId) || teamId <= 0) return NextResponse.json({ error: "Teamtoegang ontbreekt." }, { status: 401 });
     const players = await prisma.player.findMany({
+      where: { teamId },
       orderBy: {
         name: "asc",
       },
@@ -15,6 +18,7 @@ export async function GET() {
     const activiteiten = await prisma.activity.findMany({
       where: {
         locked: true,
+        teamId,
       },
       include: {
         attendance: true,

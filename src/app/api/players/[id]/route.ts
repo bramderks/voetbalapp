@@ -1,56 +1,103 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
-function getPlayerId(params: { id: string }) {
-  const playerId = Number(params.id);
-  return Number.isInteger(playerId) && playerId > 0 ? playerId : null;
-}
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const playerId = getPlayerId(await params);
-
-    if (!playerId) {
+    const id = Number((await params).id);
+    if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ error: "Ongeldig speler-ID." }, { status: 400 });
     }
 
-    const player = await prisma.player.findUnique({ where: { id: playerId } });
+    const player = await prisma.player.findUnique({
+      where: { id },
+      include: {
+        attendance: {
+          include: { activity: { select: { id: true, date: true, type: true, locked: true, opponent: true } } },
+        },
+        matchStats: {
+          include: { activity: { select: { id: true, date: true, type: true, locked: true, opponent: true } } },
+        },
+      },
+    });
+    if (!player) return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
 
-    if (!player) {
-      return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
-    }
+    const teamActivities = await prisma.activity.findMany({
+      where: { teamId: player.teamId, locked: true },
+      select: { id: true, date: true, type: true, opponent: true },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    });
+    const attendanceById = new Map(player.attendance.map((item) => [item.activityId, item.present]));
+    const matchStatsById = new Map(player.matchStats.map((item) => [item.activityId, item]));
 
-    return NextResponse.json(player);
+    const trainings = teamActivities.filter((activity) => activity.type === "TRAINING");
+    const matches = teamActivities.filter((activity) => activity.type === "MATCH");
+    const trainingPresent = trainings.filter((activity) => attendanceById.get(activity.id) === true).length;
+    const matchesPresent = matches.filter((activity) => attendanceById.get(activity.id) === true).length;
+    const goals = matches.reduce((sum, activity) => sum + (matchStatsById.get(activity.id)?.goals ?? 0), 0);
+    const assists = matches.reduce((sum, activity) => sum + (matchStatsById.get(activity.id)?.assists ?? 0), 0);
+
+    const timeline = teamActivities.map((activity) => {
+      const matchStat = matchStatsById.get(activity.id);
+      return {
+        id: activity.id,
+        date: activity.date,
+        type: activity.type,
+        opponent: activity.opponent,
+        attendance: attendanceById.get(activity.id) ?? null,
+        goals: activity.type === "MATCH" ? matchStat?.goals ?? 0 : null,
+        assists: activity.type === "MATCH" ? matchStat?.assists ?? 0 : null,
+      };
+    });
+
+    return NextResponse.json({
+      id: player.id,
+      name: player.name,
+      teamId: player.teamId,
+      strengths: player.strengths,
+      developmentPoints: player.developmentPoints,
+      stats: {
+        trainingTotal: trainings.length,
+        trainingPresent,
+        trainingPercentage: trainings.length ? Math.round((trainingPresent / trainings.length) * 100) : 0,
+        matchesTotal: matches.length,
+        matchesPresent,
+        matchPercentage: matches.length ? Math.round((matchesPresent / matches.length) * 100) : 0,
+        goals,
+        assists,
+      },
+      timeline,
+    });
   } catch (error) {
     console.error("GET /api/players/[id] error:", error);
-    return NextResponse.json({ error: "Speler kon niet worden opgehaald." }, { status: 500 });
+    return NextResponse.json({ error: "Spelersprofiel kon niet worden opgehaald." }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const playerId = getPlayerId(await params);
+    const id = Number((await params).id);
+    if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Ongeldig speler-ID." }, { status: 400 });
+    const body = await request.json();
+    const clean = (value: unknown) => Array.isArray(value)
+      ? [...new Set(value.map((item) => String(item).trim()).filter((item) => item.length > 0 && item.length <= 40))].slice(0, 30)
+      : undefined;
+    const strengths = clean(body.strengths);
+    const developmentPoints = clean(body.developmentPoints);
+    if (!strengths && !developmentPoints) return NextResponse.json({ error: "Geen profielvelden ontvangen." }, { status: 400 });
 
-    if (!playerId) {
-      return NextResponse.json({ error: "Ongeldig speler-ID." }, { status: 400 });
-    }
-
-    const player = await prisma.player.findUnique({ where: { id: playerId } });
-
-    if (!player) {
-      return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
-    }
-
-    await prisma.player.delete({ where: { id: playerId } });
-    return NextResponse.json({ ok: true });
+    const existing = await prisma.player.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
+    const player = await prisma.player.update({
+      where: { id },
+      data: { ...(strengths ? { strengths } : {}), ...(developmentPoints ? { developmentPoints } : {}) },
+      select: { id: true, name: true, teamId: true, strengths: true, developmentPoints: true },
+    });
+    return NextResponse.json(player);
   } catch (error) {
-    console.error("DELETE /api/players/[id] error:", error);
-    return NextResponse.json({ error: "Speler kon niet worden verwijderd." }, { status: 500 });
+    console.error("PATCH /api/players/[id] error:", error);
+    return NextResponse.json({ error: "Spelersprofiel kon niet worden opgeslagen." }, { status: 500 });
   }
 }

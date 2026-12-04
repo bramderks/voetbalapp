@@ -1,8 +1,8 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import TeamBadge from "@/components/TeamBadge";
 
 type Team = { id: number; name: string; season: string | null };
 type Activity = { id: number; date: string; startTime: string; endTime: string; type: "TRAINING" | "MATCH"; opponent?: string | null };
@@ -18,6 +18,8 @@ function dateLabel(value: string) {
 export default function TeamDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const teamId = Number(id);
+  const router = useRouter();
+  useEffect(() => { if (Number.isInteger(teamId) && teamId > 0) { window.localStorage.setItem("voetbalapp-team-id", String(teamId)); } }, [teamId]);
   const [team, setTeam] = useState<Team | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +70,9 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
 
   const links = [
     { title: "Trainingen", description: "Planning en aanwezigheid", href: `/trainingen?teamId=${teamId}`, icon: "⚽" },
-    { title: "Wedstrijden", description: "Wedstrijden en registratie", href: `/wedstrijden?teamId=${teamId}`, icon: "🏆" },
+    { title: "Wedstrijddag", description: "Tactiek en wisselschema", href: `/team/${teamId}/wedstrijddag`, icon: "🏆" },
+    { title: "Tactiekbord", description: "Opstelling en veldindeling", href: `/team/${teamId}/tactiek`, icon: "📋" },
+    { title: "Wedstrijden", description: "Wedstrijden en registratie", href: `/wedstrijden?teamId=${teamId}`, icon: "📅" },
     { title: "Spelers", description: "Beheer je team en spelers", href: `/team/${teamId}/spelers`, icon: "👥" },
     { title: "Statistieken", description: "Opkomst, doelpunten en assists", href: `/team/${teamId}/statistieken`, icon: "📊" },
   ];
@@ -84,8 +88,8 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     <main className="app-page">
       <div className="app-container">
         <header className="flex items-center justify-between gap-4">
-          <Link href="/" aria-label="Team kiezen" className="transition hover:opacity-80"><TeamBadge /></Link>
-          <Link href="/" className="app-button app-button-secondary">Ander team kiezen</Link>
+          <span className="text-sm font-semibold text-[var(--app-text-muted)]">Teamomgeving</span>
+          <button type="button" onClick={async () => { await fetch("/api/team-access", { method: "DELETE" }); window.localStorage.removeItem("voetbalapp-team-id"); window.localStorage.removeItem("voetbalapp-team-name"); router.push("/"); }} className="app-button app-button-secondary">Ander team kiezen</button>
         </header>
         <section className="mt-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-[var(--app-green)]">Teamdashboard</p>

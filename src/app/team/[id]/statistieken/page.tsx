@@ -2,7 +2,6 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import TeamBadge from "@/components/TeamBadge";
 
 type Player = { playerId: number; name: string; trainingTotal: number; trainingPresent: number; matchTotal: number; matchPresent: number; goals: number; assists: number };
 type Attendance = { playerId: number; playerName: string; present: boolean };
@@ -45,10 +44,6 @@ export default function StatistiekenPage({ params }: { params: Promise<{ id: str
   return (
     <main className="app-page">
       <div className="app-container">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" aria-label="Team kiezen"><TeamBadge /></Link>
-          <Link href="/" className="app-button app-button-primary">Team kiezen</Link>
-        </header>
         <section className="mt-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-[var(--app-green)]">{data?.team.name ?? "Teamoverzicht"}</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--app-text)]">Statistieken</h1>

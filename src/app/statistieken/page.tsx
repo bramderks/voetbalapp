@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import TeamBadge from "@/components/TeamBadge";
 
 type PlayerStats = {
   playerId: number;
@@ -63,25 +62,6 @@ export default function StatistiekenPage() {
         {/* ==================================================
             HEADER
             ================================================== */}
-        <header className="flex items-center justify-between gap-4">
-          <Link
-            href="/"
-            className="transition hover:opacity-80"
-            aria-label="Naar Home"
-          >
-            <TeamBadge />
-          </Link>
-
-          <Link
-            href="/"
-            className="app-button app-button-primary"
-          >
-            <span aria-hidden="true" className="mr-2 text-base">
-              ⌂
-            </span>
-            Home
-          </Link>
-        </header>
 
         {/* ==================================================
             TITEL

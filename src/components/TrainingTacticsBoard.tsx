@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type Player = {
   id: number;
   name: string;
-  teamId: number;
+  teamId?: number;
 };
 
 type Zone = "FIELD" | "BENCH" | "POOL";
@@ -37,8 +37,8 @@ function findKeeper(players: Player[]) {
   return players.find((player) => player.name.trim().toLowerCase() === "romy") ?? null;
 }
 
-function formationPositions(players: Player[], playerCount: number): Position[] {
-  const keeper = findKeeper(players);
+function formationPositions(players: Player[], playerCount: number, keeperPlayerId?: number | null): Position[] {
+  const keeper = keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null;
   const outfield = players.filter((player) => player.id !== keeper?.id);
   const startersNeeded = Math.max(0, playerCount - (keeper ? 1 : 0));
   const starters = outfield.slice(0, startersNeeded);
@@ -71,7 +71,7 @@ function formationPositions(players: Player[], playerCount: number): Position[] 
   return result;
 }
 
-function reconcilePositions(players: Player[], saved: Position[], playerCount: number) {
+function reconcilePositions(players: Player[], saved: Position[], playerCount: number, keeperPlayerId?: number | null) {
   const playerIds = new Set(players.map((player) => player.id));
   const byId = new Map(saved.filter((position) => playerIds.has(position.playerId)).map((position) => [position.playerId, position]));
 
@@ -81,7 +81,7 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
     }
   }
 
-  const keeper = findKeeper(players);
+  const keeper = keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null;
   if (keeper) {
     const keeperPosition = byId.get(keeper.id)!;
     keeperPosition.zone = "FIELD";
@@ -127,36 +127,37 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
   return Array.from(byId.values());
 }
 
-export default function TrainingTacticsBoard({ activityId, players }: { activityId: number; players: Player[] }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
-  const [playerCount, setPlayerCount] = useState(8);
-  const [positions, setPositions] = useState<Position[]>(() => formationPositions(players, 8));
+  const [playerCount, setPlayerCount] = useState(initialPlayerCount ?? 8);
+  const [positions, setPositions] = useState<Position[]>(() => formationPositions(players, 8, keeperPlayerId));
   const [drag, setDrag] = useState<DragState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const playerMap = useMemo(() => new Map(players.map((player) => [player.id, player])), [players]);
-  const keeper = useMemo(() => findKeeper(players), [players]);
+  const keeper = useMemo(() => keeperPlayerId === undefined ? findKeeper(players) : players.find((player) => player.id === keeperPlayerId) ?? null, [players, keeperPlayerId]);
+  const apiBase = activityType === "MATCH" ? `/api/match/${activityId}/tactics?playerCount=${initialPlayerCount ?? 8}` : `/api/training/${activityId}/tactics`;
 
   useEffect(() => {
     let cancelled = false;
     async function loadTactics() {
       try {
         setLoading(true);
-        const response = await fetch(`/api/training/${activityId}/tactics`, { cache: "no-store" });
+        const response = await fetch(apiBase, { cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error ?? "Tactiek kon niet worden geladen.");
         if (cancelled) return;
-        const count = Number.isInteger(data.playerCount) ? data.playerCount : 8;
+        const count = activityType === "MATCH" ? (initialPlayerCount ?? 8) : Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
-        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count));
+        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId));
       } catch (error) {
         console.error(error);
         if (!cancelled) {
-          setPositions(formationPositions(players, 8));
+          setPositions(formationPositions(players, 8, keeperPlayerId));
           setMessage(error instanceof Error ? error.message : "Tactiek kon niet worden geladen.");
         }
       } finally {
@@ -167,13 +168,13 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
     return () => {
       cancelled = true;
     };
-  }, [activityId, players]);
+  }, [activityId, players, activityType, keeperPlayerId]);
 
   async function save(nextPositions: Position[], nextPlayerCount = playerCount) {
     setSaving(true);
     setMessage(null);
     try {
-      const response = await fetch(`/api/training/${activityId}/tactics`, {
+      const response = await fetch(apiBase, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerCount: nextPlayerCount, positions: nextPositions }),
@@ -190,14 +191,15 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
   }
 
   function updateCount(value: number) {
-    const next = reconcilePositions(players, positions, value);
+    const next = reconcilePositions(players, positions, value, keeperPlayerId);
     setPlayerCount(value);
+    onPlayerCountChange?.(value);
     setPositions(next);
     void save(next, value);
   }
 
   function resetFormation() {
-    const next = formationPositions(players, playerCount);
+    const next = formationPositions(players, playerCount, keeperPlayerId);
     setPositions(next);
     void save(next, playerCount);
   }
@@ -265,7 +267,7 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
       target.benchSlot = null;
     } else if (targetZone === "BENCH") {
       if (keeper?.id === dragged) {
-        setMessage("Romy blijft als keeper op het veld.");
+        setMessage(`${keeper?.name ?? "De keeper"} blijft als keeper op het veld.`);
         setDrag(null);
         return;
       }
@@ -414,7 +416,7 @@ export default function TrainingTacticsBoard({ activityId, players }: { activity
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--app-text-muted)]">
-          <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-green-500" /> Romy = keeper</span>
+          <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-green-500" /> {keeper ? `${keeper.name} = keeper` : "Geen keeper ingesteld"}</span>
           <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-black" /> Veldspeler</span>
           <span>{fieldPlayers.length}/{playerCount} spelers op het veld</span>
         </div>

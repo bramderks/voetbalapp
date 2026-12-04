@@ -8,20 +8,32 @@ datasource db {
 }
 
 model Team {
-  id     Int     @id @default(autoincrement())
-  name   String
-  season String?
+  id       Int     @id @default(autoincrement())
+  name     String
+  season   String?
+  pinHash  String?
 
   players    Player[]
   activities Activity[]
+  accessLock TeamAccessLock?
+}
+
+model TeamAccessLock {
+  teamId         Int      @id
+  failedAttempts Int      @default(0)
+  lockedUntil    DateTime?
+  updatedAt      DateTime @updatedAt
+  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
 }
 
 model Player {
-  id     Int    @id @default(autoincrement())
-  name   String
-  teamId Int
+  id                Int      @id @default(autoincrement())
+  name              String
+  teamId            Int
+  strengths         String[] @default([])
+  developmentPoints String[] @default([])
 
-  team       Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team       Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
   stats      PlayerStats[]
   attendance Attendance[]
   matchStats MatchStat[]
@@ -48,17 +60,14 @@ model Activity {
   startTime String
   endTime   String
 
-  // Wedstrijd
   opponent     String?
   home         Boolean?
   scoreFor     Int?
   scoreAgainst Int?
 
-  // Vergrendeling
   locked   Boolean   @default(false)
   lockedAt DateTime?
 
-  // Tactiek / opstelling. Het aantal is inclusief de keeper.
   tacticPlayerCount Int @default(8)
 
   teamId Int
@@ -67,11 +76,21 @@ model Activity {
   attendance Attendance[]
   matchStats MatchStat[]
   tactics    TacticPosition[]
+  matchPlan  MatchPlan?
 
   @@index([teamId])
   @@index([date])
   @@index([type])
   @@index([locked])
+}
+
+model MatchPlan {
+  id         Int      @id @default(autoincrement())
+  activityId Int      @unique
+  settings   Json
+  schedule   Json
+  updatedAt  DateTime @updatedAt
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 }
 
 model TacticPosition {

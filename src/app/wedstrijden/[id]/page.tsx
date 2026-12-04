@@ -1,6 +1,5 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
-import TeamBadge from "@/components/TeamBadge";
 import MatchLockControl from "@/components/MatchLockControl";
 import MatchScore from "@/components/MatchScore";
 import DeleteActivityButton from "@/components/DeleteActivityButton";
@@ -47,10 +46,6 @@ export default async function WedstrijdDetailPage({ params }: PageProps) {
   return (
     <main className="app-page">
       <div className="app-container max-w-4xl">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" className="transition hover:opacity-80" aria-label="Naar Home"><TeamBadge /></Link>
-          <Link href="/" className="app-button app-button-primary"><span aria-hidden="true" className="mr-2 text-base">⌂</span>Home</Link>
-        </header>
 
         <section className="mt-10">
           <p className="text-sm font-bold uppercase tracking-widest text-[#16803c]">Wedstrijd</p>
