@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 type Team = { id: number; name: string; season: string | null };
@@ -17,6 +18,7 @@ function dateLabel(value: string) {
 export default function TeamDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const teamId = Number(id);
+  const router = useRouter();
   useEffect(() => { if (Number.isInteger(teamId) && teamId > 0) { window.localStorage.setItem("voetbalapp-team-id", String(teamId)); } }, [teamId]);
   const [team, setTeam] = useState<Team | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -87,7 +89,7 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
       <div className="app-container">
         <header className="flex items-center justify-between gap-4">
           <span className="text-sm font-semibold text-[var(--app-text-muted)]">Teamomgeving</span>
-          <Link href="/" className="app-button app-button-secondary">Ander team kiezen</Link>
+          <button type="button" onClick={async () => { await fetch("/api/team-access", { method: "DELETE" }); window.localStorage.removeItem("voetbalapp-team-id"); window.localStorage.removeItem("voetbalapp-team-name"); router.push("/"); }} className="app-button app-button-secondary">Ander team kiezen</button>
         </header>
         <section className="mt-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-[var(--app-green)]">Teamdashboard</p>
