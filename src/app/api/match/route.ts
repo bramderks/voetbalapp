@@ -23,8 +23,8 @@ export async function GET(req: Request) {
     }
 
     const matches = await prisma.activity.findMany({
-      where: { type: "MATCH", ...(teamId !== undefined ? { teamId } : {}) },
-      orderBy: [{ date: "desc" }, { startTime: "asc" }],
+      where: { type: "MATCH", locked: false, ...(teamId !== undefined ? { teamId } : {}) },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
       include: { team: true },
     });
 
