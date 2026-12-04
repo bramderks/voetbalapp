@@ -17,12 +17,24 @@ export async function POST(request:Request) {
     const selected=new Set<number>([...(Array.isArray(body.starters)?body.starters:[]),...(Array.isArray(body.substitutes)?body.substitutes:[])]);
     const relevant:AdvicePlayer[]=players.filter((p:AdvicePlayer)=>selected.has(p.id));
     const key=process.env.AI_GATEWAY_API_KEY;
+    const toAdvicePlayers = (ids: unknown[]): Array<AdvicePlayer & {seasonTotals:{goals:number;assists:number}}> => ids
+      .map((rawId:unknown) => relevant.find((player:AdvicePlayer) => player.id === Number(rawId)))
+      .filter((player): player is AdvicePlayer => Boolean(player))
+      .map((player:AdvicePlayer) => ({
+        ...player,
+        seasonTotals: {
+          goals: player.matchStats.reduce((total:number, stat:{goals:number}) => total + stat.goals, 0),
+          assists: player.matchStats.reduce((total:number, stat:{assists:number}) => total + stat.assists, 0),
+        },
+      }));
+    const starterPlayers = toAdvicePlayers(Array.isArray(body.starters) ? body.starters : []);
+    const substitutePlayers = toAdvicePlayers(Array.isArray(body.substitutes) ? body.substitutes : []);
 
     if(!key){
       const score=(p:AdvicePlayer)=>p.skillRating+(p.isStarPlayer?0.65:0)+(p.preferredPosition?0.2:0)+(p.evaluations.length?p.evaluations.reduce((sum,e)=>sum+e.technique+e.tactics+e.physical+e.mentality+e.teamwork,0)/(p.evaluations.length*25)*0.5:0);
       const positionLabel=(v:string|null)=>({KEEPER:"keeper",VERDEDIGER:"verdediger",MIDDENVELDER:"middenvelder",AANVALLER:"aanvaller"} as Record<string,string>)[v??""]??"niet vastgelegd";
       const rank=[...relevant].sort((a,b)=>score(b)-score(a));
-      const planned=(id:number)=>Array.isArray(body.schedule)?body.schedule.reduce((sum:number,slot:any)=>sum+(Array.isArray(slot.onField)&&slot.onField.includes(id)?Number(body.settings?.intervalMinutes)||0:0),0):0;
+      const planned=(id:number)=>Array.isArray(body.schedule)?body.schedule.reduce((sum:number,slot:{onField?:number[]})=>sum+(Array.isArray(slot.onField)&&slot.onField.includes(id)?Number(body.settings?.intervalMinutes)||0:0),0):0;
       const comparisons=rank.map((p,i)=>{const mins=planned(p.id);return `${i+1}. ${p.name} — beoordeling ${p.skillRating}/5${p.isStarPlayer?" · sterspeler":""}; voorkeur ${positionLabel(p.preferredPosition)}${p.preferredPosition2?", "+positionLabel(p.preferredPosition2):""}; ${p.strengths.length?"sterk in "+p.strengths.join(", "):"nog geen sterke punten ingevuld"}; ${p.developmentPoints.length?"ontwikkelen: "+p.developmentPoints.join(", "):"geen ontwikkelpunten ingevuld"}; geplande speeltijdindicatie ${mins} min.`}).join("\\n");
       const strongest=rank.slice(0,Number(body.settings?.onField)||rank.length).map(p=>p.name);
       const bench=rank.slice(Number(body.settings?.onField)||rank.length).map(p=>p.name);
@@ -30,7 +42,7 @@ export async function POST(request:Request) {
       const avgEval=(p:AdvicePlayer)=>p.evaluations.length?p.evaluations.reduce((s,e)=>s+e.technique+e.tactics+e.physical+e.mentality+e.teamwork,0)/(p.evaluations.length*5):null;
       const development=[...relevant].filter(p=>p.developmentPoints.length).sort((a,b)=>(avgEval(a)??3)-(avgEval(b)??3));
       const advice=[
-        "WEDSTRIJDANALYSE — ${match.team.name}"+(match.opponent?" tegen "+match.opponent:""),
+        `WEDSTRIJDANALYSE — ${match.team.name}`+(match.opponent?" tegen "+match.opponent:""),
         "Deze analyse is gebaseerd op de ingevulde spelersprofielen, beoordelingen en statistieken. Zonder gekoppelde AI-provider wordt de vergelijking berekend met een transparante beoordelingsmethode.",
         "",
         "SPELERS VERGELIJKEN",
@@ -55,18 +67,6 @@ export async function POST(request:Request) {
     }
     const endpoint="https://ai-gateway.vercel.sh/v1/chat/completions";
     const model=process.env.AI_GATEWAY_MODEL ?? "openai/gpt-6";
-    const toAdvicePlayers = (ids: unknown[]): Array<AdvicePlayer & {seasonTotals:{goals:number;assists:number}}> => ids
-      .map((rawId:unknown) => relevant.find((player:AdvicePlayer) => player.id === Number(rawId)))
-      .filter((player): player is AdvicePlayer => Boolean(player))
-      .map((player:AdvicePlayer) => ({
-        ...player,
-        seasonTotals: {
-          goals: player.matchStats.reduce((total:number, stat:{goals:number}) => total + stat.goals, 0),
-          assists: player.matchStats.reduce((total:number, stat:{assists:number}) => total + stat.assists, 0),
-        },
-      }));
-    const starterPlayers = toAdvicePlayers(Array.isArray(body.starters) ? body.starters : []);
-    const substitutePlayers = toAdvicePlayers(Array.isArray(body.substitutes) ? body.substitutes : []);
     const prompt=[
       "Je bent een ervaren jeugdvoetbaltrainer en assistent-coach. Schrijf in het Nederlands.",
       "Geef praktisch, positief en ontwikkelingsgericht wedstrijdadvies. De trainer beslist altijd zelf.",
