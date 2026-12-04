@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const teams = await prisma.team.findMany({
-      orderBy: {
-        id: "asc",
-      },
+      select: { id: true, name: true, season: true },
+      orderBy: { id: "asc" },
     });
 
     return NextResponse.json(teams);
