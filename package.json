@@ -2,30 +2,24 @@
   "name": "voetbalapp",
   "version": "1.0.0",
   "private": true,
-
   "scripts": {
     "dev": "next dev",
-    "build": "npm run lint && prisma migrate deploy && next build",
+    "build": "npm run lint && next build",
     "start": "next start",
     "lint": "eslint .",
-
     "postinstall": "prisma generate",
-
     "db:seed": "tsx prisma/seed.ts",
     "migrate": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "db:import": "tsx scripts/import-postgres-data.ts",
     "prisma:studio": "prisma studio"
   },
-
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
-
   "engines": {
     "node": "24.x"
   },
-
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@prisma/client": "5.22.0",
@@ -33,7 +27,6 @@
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
-
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@next/eslint-plugin-next": "16.3.4",
