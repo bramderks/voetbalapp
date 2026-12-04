@@ -19,6 +19,7 @@ model Team {
   parentPolls ParentPoll[]
   exercises TrainingExercise[]
   opponentReports OpponentReport[]
+  dutyAssignments TeamDutyAssignment[]
 }
 
 model TeamAccessLock {
@@ -91,6 +92,7 @@ model Activity {
   matchPlan  MatchPlan?
   exercises ActivityExercise[]
   opponentReport OpponentReport?
+  dutyAssignments TeamDutyAssignment[]
 
   @@index([teamId])
   @@index([date])
@@ -275,4 +277,19 @@ model OpponentReport {
   updatedAt   DateTime @updatedAt
   team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
   activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+}
+
+model TeamDutyAssignment {
+  id         Int @id @default(autoincrement())
+  teamId     Int
+  activityId Int
+  parentId   Int
+  dutyType   String
+  createdAt  DateTime @default(now())
+  team       Team @relation(fields:[teamId],references:[id],onDelete:Cascade)
+  activity   Activity @relation(fields:[activityId],references:[id],onDelete:Cascade)
+  parent     ParentAccount @relation(fields:[parentId],references:[id],onDelete:Cascade)
+  @@unique([activityId,dutyType])
+  @@index([teamId,dutyType])
+  @@index([parentId])
 }
