@@ -10,10 +10,10 @@ type Pair = { incoming: number; outgoing: number };
 type Settings = {
   halves: number; minutesPerHalf: number; onField: number; intervalMinutes: number;
   priority: "balanced" | "strongest" | "development"; rotateKeeper: boolean; keeperRotationMinutes: number;
-  keeperIds: number[]; minMinutes: number; maxMinutes: number; fixedPairs: Pair[];
+  keeperIds: number[]; minMinutes: number; maxMinutes: number; fixedPairs: Pair[]; absentIds: number[];
 };
 type Slot = { minute: number; outgoing: number[]; incoming: number[]; onField: number[]; keeperId: number | null };
-const initialSettings: Settings = { halves: 2, minutesPerHalf: 20, onField: 6, intervalMinutes: 5, priority: "balanced", rotateKeeper: false, keeperRotationMinutes: 10, keeperIds: [], minMinutes: 10, maxMinutes: 40, fixedPairs: [] };
+const initialSettings: Settings = { halves: 2, minutesPerHalf: 20, onField: 6, intervalMinutes: 5, priority: "balanced", rotateKeeper: false, keeperRotationMinutes: 10, keeperIds: [], minMinutes: 10, maxMinutes: 40, fixedPairs: [], absentIds: [] };
 
 function skillScore(player: Player, priority: Settings["priority"]) {
   const strong = player.strengths?.length ?? 0, development = player.developmentPoints?.length ?? 0;
@@ -151,16 +151,22 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     return () => { cancelled = true; };
   }, [matchId, players]);
 
-  const selectedIds = useMemo(() => [...starters, ...substitutes], [starters, substitutes]);
+  const absentIds = settings.absentIds ?? [];
+  const selectedIds = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)), [starters, substitutes, absentIds]);
   const selectedPlayers = useMemo(() => players.filter(p => selectedIds.includes(p.id)), [players, selectedIds]);
   const totalMinutes = settings.halves * settings.minutesPerHalf;
   const playerName = (playerId: number) => players.find(p => p.id === playerId)?.name ?? "Onbekend";
   function update<K extends keyof Settings>(key: K, value: Settings[K]) { setSettings(old => ({ ...old, [key]: value })); setSchedule([]); }
   function setRole(playerId: number, role: "starter" | "sub") {
+    setStarters(old => role === "starter" ? [...old.filter(id => id !== playerId), playerId] : old.filter(id => id !== playerId));
+    setSubstitutes(old => role === "sub" ? [...old.filter(id => id !== playerId), playerId] : old.filter(id => id !== playerId));
+    setSettings(old => ({ ...old, absentIds: (old.absentIds ?? []).filter(id => id !== playerId) }));
+    setSchedule([]);
+  }
+  function setAbsent(playerId: number) {
     setStarters(old => old.filter(id => id !== playerId));
     setSubstitutes(old => old.filter(id => id !== playerId));
-    if (role === "starter") setStarters(old => [...old, playerId]);
-    else setSubstitutes(old => [...old, playerId]);
+    setSettings(old => ({ ...old, absentIds: [...new Set([...(old.absentIds ?? []), playerId])] }));
     setSchedule([]);
   }
   function changeFieldCount(count: number) {
@@ -240,9 +246,9 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       {([["wissels","Wisselschema"],["tactiek","Tactiek"],["advies","AI-advies"]] as const).map(([key,label]) => <button key={key} onClick={() => setActiveTab(key)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold ${activeTab === key ? "border-[var(--app-green)] text-[var(--app-green)]" : "border-transparent text-[var(--app-text-muted)]"}`}>{label}</button>)}
     </nav>
     {activeTab === "wissels" && <>
-      <section className="app-card p-5"><h2 className="text-lg font-bold">1. Basisspelers en wisselspelers</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Wijs iedere beschikbare speler toe aan de basis of de wissels. Niet geselecteerde spelers doen deze wedstrijd niet mee.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">{players.map(p => <div key={p.id} className="rounded-xl border border-[var(--app-border)] p-3"><p className="font-semibold">{p.isStarPlayer ? "⭐ " : ""}{p.name} <span className="text-xs text-amber-600">{"★".repeat(p.skillRating ?? 3)}{"☆".repeat(5-(p.skillRating ?? 3))}</span></p>{(p.preferredPosition || p.preferredPosition2) && <p className="mt-1 text-xs font-medium text-[var(--app-green)]">Voorkeur: {[p.preferredPosition,p.preferredPosition2].filter(Boolean).map(position=>({KEEPER:"Keeper",VERDEDIGER:"Verdediger",MIDDENVELDER:"Middenvelder",AANVALLER:"Aanvaller"} as Record<string,string>)[position!] ?? position).join(" / ")}</p>}<div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setRole(p.id,"starter")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${starters.includes(p.id) ? "bg-[var(--app-green)] text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Basis</button><button onClick={() => setRole(p.id,"sub")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${substitutes.includes(p.id) ? "bg-slate-800 text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Wissel</button></div><div className="mt-2 flex flex-wrap gap-1">{p.strengths.slice(0,3).map(t=><span key={t} className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800">{t}</span>)}{p.developmentPoints.slice(0,2).map(t=><span key={t} className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{t}</span>)}</div></div>)}</div>
-        <p className="mt-3 text-sm text-[var(--app-text-muted)]">{starters.length}/{settings.onField} basisspelers · {substitutes.length} wisselspelers</p>
+      <section className="app-card p-5"><h2 className="text-lg font-bold">1. Basisspelers en wisselspelers</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Geef iedere speler de status Basis, Wissel of Afwezig. Afwezige spelers worden volledig uitgesloten van de wisselberekening.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">{players.map(p => <div key={p.id} className="rounded-xl border border-[var(--app-border)] p-3"><p className="font-semibold">{p.isStarPlayer ? "⭐ " : ""}{p.name} <span className="text-xs text-amber-600">{"★".repeat(p.skillRating ?? 3)}{"☆".repeat(5-(p.skillRating ?? 3))}</span></p>{(p.preferredPosition || p.preferredPosition2) && <p className="mt-1 text-xs font-medium text-[var(--app-green)]">Voorkeur: {[p.preferredPosition,p.preferredPosition2].filter(Boolean).map(position=>({KEEPER:"Keeper",VERDEDIGER:"Verdediger",MIDDENVELDER:"Middenvelder",AANVALLER:"Aanvaller"} as Record<string,string>)[position!] ?? position).join(" / ")}</p>}<div className="mt-2 grid grid-cols-3 gap-2"><button onClick={() => setRole(p.id,"starter")} className={`rounded-lg px-2 py-2 text-sm font-semibold ${starters.includes(p.id) ? "bg-[var(--app-green)] text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Basis</button><button onClick={() => setRole(p.id,"sub")} className={`rounded-lg px-2 py-2 text-sm font-semibold ${substitutes.includes(p.id) ? "bg-slate-800 text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Wissel</button><button onClick={() => setAbsent(p.id)} className={`rounded-lg px-2 py-2 text-sm font-semibold ${absentIds.includes(p.id) ? "bg-red-600 text-white" : "bg-[var(--app-background)] text-[var(--app-text-muted)]"}`}>Afwezig</button></div><div className="mt-2 flex flex-wrap gap-1">{p.strengths.slice(0,3).map(t=><span key={t} className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-800">{t}</span>)}{p.developmentPoints.slice(0,2).map(t=><span key={t} className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">{t}</span>)}</div></div>)}</div>
+        <p className="mt-3 text-sm text-[var(--app-text-muted)]">{starters.filter(id => !absentIds.includes(id)).length}/{settings.onField} basisspelers · {substitutes.filter(id => !absentIds.includes(id)).length} wisselspelers · {absentIds.length} afwezig</p>
       </section>
       <section className="app-card mt-4 p-5"><h2 className="text-lg font-bold">2. Wedstrijdinstellingen</h2><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm font-semibold">Aantal helften<select className="app-input mt-2" value={settings.halves} onChange={e=>update("halves",Number(e.target.value))}><option value={2}>2 helften</option><option value={4}>4 kwarten</option></select></label>
