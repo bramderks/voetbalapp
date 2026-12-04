@@ -93,7 +93,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const strengths = clean(body.strengths);
     const developmentPoints = clean(body.developmentPoints);
     const preferredPosition = body.preferredPosition === null || body.preferredPosition === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition) ? body.preferredPosition : undefined;
-    const preferredPosition2 = body.preferredPosition2 === null || body.preferredPosition2 === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition2) ? body.preferredPosition2 : undefined;
+    const requestedPosition2 = body.preferredPosition2 === null || body.preferredPosition2 === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition2) ? body.preferredPosition2 : undefined;
+    const effectivePosition1 = preferredPosition !== undefined ? preferredPosition : undefined;
+    const preferredPosition2 = requestedPosition2 !== undefined && requestedPosition2 !== null && effectivePosition1 !== undefined && requestedPosition2 === effectivePosition1 ? null : requestedPosition2;
     const isStarPlayer = typeof body.isStarPlayer === "boolean" ? body.isStarPlayer : undefined;
     const skillRating = Number.isInteger(body.skillRating) && body.skillRating >= 1 && body.skillRating <= 5 ? body.skillRating : undefined;
     const minMatchMinutes = body.minMatchMinutes === null || body.minMatchMinutes === "" ? null : Number.isInteger(body.minMatchMinutes) && body.minMatchMinutes >= 0 ? body.minMatchMinutes : undefined;
