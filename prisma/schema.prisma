@@ -32,6 +32,7 @@ model Player {
   teamId            Int
   strengths         String[] @default([])
   developmentPoints String[] @default([])
+  preferredPosition String?
 
   team       Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
   stats      PlayerStats[]

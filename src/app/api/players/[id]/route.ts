@@ -58,6 +58,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       teamId: player.teamId,
       strengths: player.strengths,
       developmentPoints: player.developmentPoints,
+      preferredPosition: player.preferredPosition,
       stats: {
         trainingTotal: trainings.length,
         trainingPresent,
@@ -86,14 +87,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       : undefined;
     const strengths = clean(body.strengths);
     const developmentPoints = clean(body.developmentPoints);
-    if (!strengths && !developmentPoints) return NextResponse.json({ error: "Geen profielvelden ontvangen." }, { status: 400 });
+    const preferredPosition = body.preferredPosition === null || body.preferredPosition === "" ? null : ["KEEPER", "VERDEDIGER", "MIDDENVELDER", "AANVALLER"].includes(body.preferredPosition) ? body.preferredPosition : undefined;
+    if (!strengths && !developmentPoints && preferredPosition === undefined) return NextResponse.json({ error: "Geen profielvelden ontvangen." }, { status: 400 });
 
     const existing = await prisma.player.findUnique({ where: { id }, select: { id: true } });
     if (!existing) return NextResponse.json({ error: "Speler niet gevonden." }, { status: 404 });
     const player = await prisma.player.update({
       where: { id },
-      data: { ...(strengths ? { strengths } : {}), ...(developmentPoints ? { developmentPoints } : {}) },
-      select: { id: true, name: true, teamId: true, strengths: true, developmentPoints: true },
+      data: { ...(strengths ? { strengths } : {}), ...(developmentPoints ? { developmentPoints } : {}), ...(preferredPosition !== undefined ? { preferredPosition } : {}) },
+      select: { id: true, name: true, teamId: true, strengths: true, developmentPoints: true, preferredPosition: true },
     });
     return NextResponse.json(player);
   } catch (error) {
