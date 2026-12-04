@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createTeamSession, teamSessionCookieName, teamSessionMaxAge } from "@/lib/team-session";
 import prisma from "@/lib/prisma";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,14 +20,26 @@ export async function POST(request: Request) {
     if (!team) return NextResponse.json({ error: "Team niet gevonden." }, { status: 404 });
     if (!team.pinHash) return NextResponse.json({ error: "Voor dit team is nog geen pincode ingesteld. Gebruik eerst de eenmalige teaminstelling." }, { status: 409 });
 
+    const lock = await prisma.teamAccessLock.findUnique({ where: { teamId } });
+    if (lock?.lockedUntil && lock.lockedUntil > new Date()) {
+      return NextResponse.json({ error: "Te veel onjuiste pogingen. Probeer het over 15 minuten opnieuw." }, { status: 429 });
+    }
+
     const [salt, stored] = team.pinHash.split(":");
     const actual = hashPin(pin, salt ?? "");
     const a = Buffer.from(actual);
     const b = Buffer.from(stored ?? "");
     if (!salt || !stored || a.length !== b.length || !timingSafeEqual(a, b)) {
-      return NextResponse.json({ error: "Onjuiste pincode." }, { status: 401 });
+      const failedAttempts = (lock?.failedAttempts ?? 0) + 1;
+      await prisma.teamAccessLock.upsert({
+        where: { teamId },
+        create: { teamId, failedAttempts, lockedUntil: failedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null },
+        update: { failedAttempts, lockedUntil: failedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null },
+      });
+      return NextResponse.json({ error: failedAttempts >= 5 ? "Te veel onjuiste pogingen. Probeer het over 15 minuten opnieuw." : "Onjuiste pincode." }, { status: failedAttempts >= 5 ? 429 : 401 });
     }
 
+    await prisma.teamAccessLock.deleteMany({ where: { teamId } });
     const response = NextResponse.json({ ok: true, teamId });
     response.cookies.set(teamSessionCookieName, createTeamSession(teamId), {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
