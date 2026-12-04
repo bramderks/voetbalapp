@@ -204,10 +204,10 @@ export default function PlayerProfilePage({ params }: { params: Promise<{ id: st
         <section className="app-card mb-5 p-5">
           <h2 className="text-lg font-bold">Voorkeursposities</h2>
           <p className="mt-1 text-sm text-[var(--app-text-muted)]">Leg maximaal twee posities vast. De eerste is de primaire voorkeur; beide worden meegenomen in de opstelling en het AI-advies.</p>
-          <label className="mt-4 block text-sm font-semibold">Eerste voorkeur<select className="app-input mt-2" value={preferredPosition} onChange={event=>setPreferredPosition(event.target.value)}>
+          <label className="mt-4 block text-sm font-semibold">Eerste voorkeur<select className="app-input mt-2" value={preferredPosition} onChange={event=>{const value=event.target.value;setPreferredPosition(value);if(value && value===preferredPosition2)setPreferredPosition2("");}}>
             <option value="">Geen voorkeur ingesteld</option><option value="KEEPER">Keeper</option><option value="VERDEDIGER">Verdediger</option><option value="MIDDENVELDER">Middenvelder</option><option value="AANVALLER">Aanvaller</option>
           </select></label>
-          <label className="mt-4 block text-sm font-semibold">Tweede voorkeur<select className="app-input mt-2" value={preferredPosition2} onChange={event=>setPreferredPosition2(event.target.value)}>
+          <label className="mt-4 block text-sm font-semibold">Tweede voorkeur<select className="app-input mt-2" value={preferredPosition2} onChange={event=>setPreferredPosition2(event.target.value===preferredPosition?"":event.target.value)}>
             <option value="">Geen tweede voorkeur</option><option value="KEEPER" disabled={preferredPosition==="KEEPER"}>Keeper</option><option value="VERDEDIGER" disabled={preferredPosition==="VERDEDIGER"}>Verdediger</option><option value="MIDDENVELDER" disabled={preferredPosition==="MIDDENVELDER"}>Middenvelder</option><option value="AANVALLER" disabled={preferredPosition==="AANVALLER"}>Aanvaller</option>
           </select></label>
         </section>
