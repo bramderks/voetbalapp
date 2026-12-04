@@ -16,6 +16,10 @@ model Team {
   players    Player[]
   activities Activity[]
   accessLock TeamAccessLock?
+  parentPolls ParentPoll[]
+  exercises TrainingExercise[]
+  opponentReports OpponentReport[]
+  dutyAssignments TeamDutyAssignment[]
 }
 
 model TeamAccessLock {
@@ -44,6 +48,9 @@ model Player {
   attendance Attendance[]
   matchStats MatchStat[]
   tactics    TacticPosition[]
+  parentLinks ParentPlayer[]
+  parentPollResponses ParentPollResponse[]
+  evaluations PlayerEvaluation[]
 }
 
 model PlayerStats {
@@ -83,6 +90,9 @@ model Activity {
   matchStats MatchStat[]
   tactics    TacticPosition[]
   matchPlan  MatchPlan?
+  exercises ActivityExercise[]
+  opponentReport OpponentReport?
+  dutyAssignments TeamDutyAssignment[]
 
   @@index([teamId])
   @@index([date])
@@ -145,4 +155,142 @@ model MatchStat {
   @@unique([playerId, activityId])
   @@index([activityId])
   @@index([playerId])
+}
+
+
+model ParentAccount {
+  id        Int      @id @default(autoincrement())
+  phone     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  links     ParentPlayer[]
+  responses ParentPollResponse[]
+  dutyAssignments TeamDutyAssignment[]
+}
+
+model ParentPlayer {
+  parentId Int
+  playerId Int
+  parent   ParentAccount @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  player   Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  @@id([parentId, playerId])
+  @@index([playerId])
+}
+
+model ParentOtp {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+}
+
+model ParentPoll {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  title       String
+  description String?
+  type        String   @default("CUSTOM")
+  activityId  Int?
+  options     String[]
+  closesAt    DateTime?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  responses   ParentPollResponse[]
+  @@index([teamId, active])
+}
+
+model ParentPollResponse {
+  id        Int      @id @default(autoincrement())
+  pollId    Int
+  parentId  Int
+  playerId  Int
+  answer    String
+  note      String?
+  updatedAt DateTime @updatedAt
+  poll      ParentPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  parent    ParentAccount @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  player    Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  @@unique([pollId, parentId, playerId])
+  @@index([pollId])
+  @@index([playerId])
+}
+
+
+model PlayerEvaluation {
+  id          Int      @id @default(autoincrement())
+  playerId    Int
+  evaluatedAt DateTime @default(now())
+  technique   Int      @default(3)
+  tactics     Int      @default(3)
+  physical    Int      @default(3)
+  mentality   Int      @default(3)
+  teamwork    Int      @default(3)
+  notes       String?
+  goals       String[] @default([])
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  @@index([playerId, evaluatedAt])
+}
+
+model TrainingExercise {
+  id           Int      @id @default(autoincrement())
+  teamId       Int?
+  title        String
+  category     String
+  ageGroup     String?
+  duration     Int      @default(10)
+  intensity    String   @default("MEDIUM")
+  playersMin   Int      @default(4)
+  playersMax   Int      @default(16)
+  equipment    String[] @default([])
+  instructions String
+  coachingTips String?
+  createdAt    DateTime @default(now())
+  team         Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  activities   ActivityExercise[]
+  @@index([teamId, category])
+}
+
+model ActivityExercise {
+  activityId Int
+  exerciseId Int
+  order      Int @default(0)
+  notes      String?
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  exercise   TrainingExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  @@id([activityId, exerciseId])
+  @@index([exerciseId])
+}
+
+model OpponentReport {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  activityId  Int      @unique
+  strengths   String[] @default([])
+  weaknesses  String[] @default([])
+  formation   String?
+  gamePlan    String?
+  notes       String?
+  updatedAt   DateTime @updatedAt
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+}
+
+model TeamDutyAssignment {
+  id         Int @id @default(autoincrement())
+  teamId     Int
+  activityId Int
+  parentId   Int
+  dutyType   String
+  createdAt  DateTime @default(now())
+  team       Team @relation(fields:[teamId],references:[id],onDelete:Cascade)
+  activity   Activity @relation(fields:[activityId],references:[id],onDelete:Cascade)
+  parent     ParentAccount @relation(fields:[parentId],references:[id],onDelete:Cascade)
+  @@unique([activityId,dutyType])
+  @@index([teamId,dutyType])
+  @@index([parentId])
 }
