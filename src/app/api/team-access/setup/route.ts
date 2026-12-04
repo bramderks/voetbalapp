@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const pin = String(body.pin ?? "");
     if (!Number.isInteger(teamId) || teamId <= 0 || !/^\d{6}$/.test(pin)) return NextResponse.json({ error: "Team en een pincode van 6 cijfers zijn verplicht." }, { status: 400 });
     const salt = randomBytes(16).toString("hex");
-    const pinHash = `${salt}:${createHash("sha256").update(`${salt}:${pin}`).digest("hex")}`;
+    const pinHash = `${salt}:${scryptSync(pin, salt, 64).toString("hex")}`;
     const result = await prisma.team.updateMany({ where: { id: teamId, pinHash: null }, data: { pinHash } });
     if (result.count !== 1) return NextResponse.json({ error: "Team bestaat niet of heeft al een pincode. Gebruik de wijzigprocedure." }, { status: 409 });
     return NextResponse.json({ ok: true });
