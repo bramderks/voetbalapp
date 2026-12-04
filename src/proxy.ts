@@ -46,6 +46,13 @@ export async function proxy(request: NextRequest) {
   const statsTeam = pathname.match(/^\/api\/stats\/(\d+)$/);
   const pathTeamId = statsTeam ? Number(statsTeam[1]) : null;
   const queryTeamId = searchParams.get("teamId");
+  const requiresExplicitTeam = ["/api/players", "/api/match", "/api/training", "/api/stats", "/api/activities/list"].includes(pathname);
+  if (pathname === "/api/activities" && searchParams.has("id")) {
+    const activityId = Number(searchParams.get("id"));
+    const activity = await prisma.activity.findFirst({ where: { id: activityId, teamId: session.teamId }, select: { id: true } });
+    if (!activity) return NextResponse.json({ error: "Activiteit hoort niet bij dit team." }, { status: 404 });
+  }
+  if (requiresExplicitTeam && !queryTeamId) return NextResponse.json({ error: "Een teamfilter is verplicht." }, { status: 400 });
   if ((queryTeamId && Number(queryTeamId) !== session.teamId) || (pathTeamId && pathTeamId !== session.teamId)) {
     return pathname.startsWith("/api/") ? NextResponse.json({ error: "Geen toegang tot dit team." }, { status: 403 }) : NextResponse.redirect(new URL(`/team/${session.teamId}`, request.url));
   }
