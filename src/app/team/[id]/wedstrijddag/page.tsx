@@ -182,6 +182,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     if (substitutes.length > 5 || selectedIds.length > settings.onField + 5) { setMessage("Je kunt maximaal vijf wisselspelers selecteren."); return; }
     if (selectedPlayers.some(p => p.minMatchMinutes != null && p.maxMatchMinutes != null && p.minMatchMinutes > p.maxMatchMinutes)) { setMessage("Controleer de minimale en maximale speeltijd in de spelersprofielen."); return; }
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
+    if (!settings.rotateKeeper && settings.keeperIds.length !== 1) { setMessage("Selecteer één vaste keeper voordat je het wisselschema berekent."); return; }
     if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
     const result = buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
