@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+type AdvicePlayer = { id:number; name:string; strengths:string[]; developmentPoints:string[]; stats:{goals:number;assists:number}[] };
 export async function POST(request:Request) {
   try {
     const body=await request.json();
@@ -12,7 +13,7 @@ export async function POST(request:Request) {
     const players=await prisma.player.findMany({where:{teamId:match.teamId},select:{id:true,name:true,strengths:true,developmentPoints:true,stats:{select:{goals:true,assists:true}}}});
     const tactics=await prisma.tacticPosition.findMany({where:{activityId:matchId},include:{player:{select:{name:true}}},orderBy:{zone:"asc"}});
     const selected=new Set<number>([...(Array.isArray(body.starters)?body.starters:[]),...(Array.isArray(body.substitutes)?body.substitutes:[])]);
-    const relevant=players.filter(p=>selected.has(p.id));
+    const relevant:AdvicePlayer[]=players.filter((p:AdvicePlayer)=>selected.has(p.id));
     const key=process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_OIDC_TOKEN;
     if(!key)return NextResponse.json({error:"AI Gateway-authenticatie ontbreekt in deze omgeving. Gebruik een Vercel-deployment of configureer AI_GATEWAY_API_KEY."},{status:503});
     const endpoint="https://ai-gateway.vercel.sh/v1/chat/completions";
@@ -23,7 +24,7 @@ export async function POST(request:Request) {
       "Gebruik uitsluitend de aangeleverde gegevens. Verzin geen vaardigheden of wedstrijdinformatie.",
       "Analyseer de sterke punten en ontwikkelpunten van spelers, de gekozen basis en wissels, wedstrijdduur, aantal spelers, prioriteit en vaste wisselcombinaties.",
       "Geef een korte analyse, 3 concrete aandachtspunten, advies over wissels en speeltijd, en 1-2 ontwikkeltips. Als een veld leeg is, benoem dat niet als tekortkoming.",
-      JSON.stringify({team:match.team.name,opponent:match.opponent,date:match.date,format:{halves:body.settings?.halves,minutesPerHalf:body.settings?.minutesPerHalf,onField:body.settings?.onField,intervalMinutes:body.settings?.intervalMinutes,priority:body.settings?.priority,minMinutes:body.settings?.minMinutes,maxMinutes:body.settings?.maxMinutes,rotateKeeper:body.settings?.rotateKeeper,keeperIds:body.settings?.keeperIds,fixedPairs:body.settings?.fixedPairs},starters:(body.starters??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean).map(p=>({...p,seasonTotals:{goals:p.stats.reduce((n,s)=>n+s.goals,0),assists:p.stats.reduce((n,s)=>n+s.assists,0)}})),substitutes:(body.substitutes??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean).map(p=>({...p,seasonTotals:{goals:p.stats.reduce((n,s)=>n+s.goals,0),assists:p.stats.reduce((n,s)=>n+s.assists,0)}})),tactics:tactics.map(t=>({player:t.player.name,zone:t.zone,x:t.x,y:t.y})),schedule:body.schedule??[]})
+      JSON.stringify({team:match.team.name,opponent:match.opponent,date:match.date,format:{halves:body.settings?.halves,minutesPerHalf:body.settings?.minutesPerHalf,onField:body.settings?.onField,intervalMinutes:body.settings?.intervalMinutes,priority:body.settings?.priority,minMinutes:body.settings?.minMinutes,maxMinutes:body.settings?.maxMinutes,rotateKeeper:body.settings?.rotateKeeper,keeperIds:body.settings?.keeperIds,fixedPairs:body.settings?.fixedPairs},starters:(body.starters??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean).map(p=>({...p,seasonTotals:{goals:p.stats.reduce((n:number,s:{goals:number})=>n+s.goals,0),assists:p.stats.reduce((n:number,s:{assists:number})=>n+s.assists,0)}})),substitutes:(body.substitutes??[]).map((id:number)=>relevant.find(p=>p.id===id)).filter(Boolean).map(p=>({...p,seasonTotals:{goals:p.stats.reduce((n,s)=>n+s.goals,0),assists:p.stats.reduce((n,s)=>n+s.assists,0)}})),tactics:tactics.map(t=>({player:t.player.name,zone:t.zone,x:t.x,y:t.y})),schedule:body.schedule??[]})
     ].join("\n\n");
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:"Je bent een betrouwbare jeugdvoetbalassistent."},{role:"user",content:prompt}],temperature:0.2})});
     const data=await response.json();
