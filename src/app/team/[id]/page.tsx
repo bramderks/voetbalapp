@@ -78,6 +78,7 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     { title: "Ouders & polls", description: "Ouderaccounts, aanwezigheid en vragen", href: `/team/${teamId}/ouders`, icon: "👨‍👩‍👧‍👦" },
     { title: "Spelersontwikkeling", description: "Beoordelingen en persoonlijke doelen", href: `/team/${teamId}/ontwikkeling`, icon: "📈" },
     { title: "Oefeningen", description: "Trainingsbibliotheek en oefenstof", href: `/team/${teamId}/oefeningen`, icon: "🧩" },
+    { title: "Trainingsplanner", description: "Maak trainingen op basis van ontwikkelpunten", href: `/team/${teamId}/trainingplanner`, icon: "🧠" },
   ];
 
   function activityHref(activity: Activity) {
