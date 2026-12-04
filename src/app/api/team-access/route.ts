@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { createTeamSession, teamSessionCookieName, teamSessionMaxAge } from "@/lib/team-session";
 import prisma from "@/lib/prisma";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { scryptSync, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const hashPin = (pin: string, salt: string) => createHash("sha256").update(`${salt}:${pin}`).digest("hex");
+const hashPin = (pin: string, salt: string) => scryptSync(pin, salt, 64).toString("hex");
 
 export async function POST(request: Request) {
   try {
