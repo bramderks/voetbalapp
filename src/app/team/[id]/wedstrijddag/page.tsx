@@ -123,7 +123,7 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
         setMatches(matchData);
         if (!matchId) {
           const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
-          const firstOpen = matchData.find((item: Match) => !item.locked && item.date.slice(0, 10) >= today) ?? matchData.find((item: Match) => !item.locked);
+          const firstOpen = Array.isArray(matchData) ? (matchData.find((item: Match) => !item.locked && item.date.slice(0, 10) >= today) ?? matchData.find((item: Match) => !item.locked)) : null;
           if (firstOpen) setMatchId(String(firstOpen.id));
         }
         setPlayers(playerData.map((player: Player) => ({ ...player, strengths: player.strengths ?? [], developmentPoints: player.developmentPoints ?? [] })));
@@ -131,7 +131,7 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
     }).catch(error => { if (!cancelled) setMessage(error instanceof Error ? error.message : "Gegevens laden mislukt."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [teamId]);
+  }, [teamId, matchId]);
 
   useEffect(() => {
     if (!matchId) return;
