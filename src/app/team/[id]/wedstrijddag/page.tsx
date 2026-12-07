@@ -200,7 +200,7 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
   }
   function generate() {
     if (starters.filter(id => !absentIds.includes(id)).length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
-    if (selectedIds.length < settings.onField) { setMessage("Selecteer voldoende spelers."); return; }
+    if (selectedIds.length <= settings.onField) { setMessage("Selecteer minimaal één wisselspeler. Anders kan niet iedereen tijdens de wedstrijd rusten en wisselen."); return; }
     if (substitutes.length > 5 || selectedIds.length > settings.onField + 5) { setMessage("Je kunt maximaal vijf wisselspelers selecteren."); return; }
     if (selectedPlayers.some(p => p.minMatchMinutes != null && p.maxMatchMinutes != null && p.minMatchMinutes > p.maxMatchMinutes)) { setMessage("Controleer de minimale en maximale speeltijd in de spelersprofielen."); return; }
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
