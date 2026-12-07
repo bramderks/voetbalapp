@@ -159,7 +159,7 @@ function applyPreset(players: Player[], playerCount: number, keeperPlayerId: num
   });
 }
 
-export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, initialFieldPlayerIds, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
@@ -186,7 +186,23 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         if (cancelled) return;
         const count = activityType === "MATCH" ? (initialPlayerCount ?? 8) : Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
-        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId));
+        const reconciled = reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId);
+        if (activityType === "MATCH" && initialFieldPlayerIds?.length) {
+          const fieldIds = new Set(initialFieldPlayerIds.slice(0, count));
+          const currentField = reconciled.filter(position => position.zone === "FIELD").sort((a, b) => a.y - b.y || a.x - b.x);
+          const slots = currentField.filter(position => position.playerId !== keeper?.id).map(position => ({ x: position.x, y: position.y }));
+          let slotIndex = 0;
+          const synced = reconciled.map(position => {
+            if (position.playerId === keeper?.id) return { ...position, zone: "FIELD" as const, x: 50, y: 91, benchSlot: null };
+            if (fieldIds.has(position.playerId)) {
+              const slot = slots[slotIndex++] ?? { x: 50, y: 50 };
+              return { ...position, zone: "FIELD" as const, x: slot.x, y: slot.y, benchSlot: null };
+            }
+            return { ...position, zone: "BENCH" as const, x: 28, y: 50, benchSlot: Math.min(MAX_BENCH, slotIndex + 1) };
+          });
+          setPositions(synced);
+          void save(synced, count);
+        } else setPositions(reconciled);
       } catch (error) {
         console.error(error);
         if (!cancelled) {
