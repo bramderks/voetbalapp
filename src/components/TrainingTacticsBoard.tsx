@@ -129,12 +129,19 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
 
 
 function presetCoordinates(playerCount: number, preset: string) {
-  const layouts: Record<string, Array<[number, number]>> = {
-    "2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
-    "2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
-    "3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+  const layouts: Record<number, Record<string, Array<[number, number]>>> = {
+    6: {
+      "2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
+      "2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
+      "3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+    },
+    7: {
+      "2-2-2": [[25,72],[75,72],[25,48],[75,48],[25,24],[75,24]],
+      "3-2-1": [[20,72],[50,72],[80,72],[30,45],[70,45],[50,22]],
+      "2-3-1": [[25,72],[75,72],[20,48],[50,48],[80,48],[50,22]],
+    },
   };
-  if (playerCount === 6 && layouts[preset]) return layouts[preset];
+  if (layouts[playerCount]?.[preset]) return layouts[playerCount][preset];
   const count = playerCount - 1;
   const patterns: Record<number, number[]> = {
     6:[2,1,2], 7:[2,2,2], 8:[3,2,2], 9:[3,3,2], 10:[4,3,2], 11:[4,3,3],
@@ -159,7 +166,7 @@ function applyPreset(players: Player[], playerCount: number, keeperPlayerId: num
   });
 }
 
-export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, initialFieldPlayerIds, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, initialFieldPlayerIds, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; initialFieldPlayerIds?: number[]; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
@@ -192,6 +199,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
           const currentField = reconciled.filter(position => position.zone === "FIELD").sort((a, b) => a.y - b.y || a.x - b.x);
           const slots = currentField.filter(position => position.playerId !== keeper?.id).map(position => ({ x: position.x, y: position.y }));
           let slotIndex = 0;
+          let benchIndex = 0;
           const synced = reconciled.map(position => {
             if (position.playerId === keeper?.id) return { ...position, zone: "FIELD" as const, x: 50, y: 91, benchSlot: null };
             if (fieldIds.has(position.playerId)) {
