@@ -130,9 +130,9 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
 
 function presetCoordinates(playerCount: number, preset: string) {
   const layouts: Record<string, Array<[number, number]>> = {
-    "1-2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
-    "1-2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
-    "1-3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+    "2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
+    "2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
+    "3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
   };
   if (playerCount === 6 && layouts[preset]) return layouts[preset];
   const count = playerCount - 1;
@@ -326,7 +326,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="1-2-1-2">1-2-1-2</option><option value="1-2-2-1">1-2-2-1</option><option value="1-3-1-1">1-3-1-1</option></>:<><option value="1-2-3-1">1-2-3-1</option><option value="1-3-2-1">1-3-2-1</option><option value="1-2-2-2">1-2-2-2</option></>}</select></label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="2-1-2">2-1-2 + keeper</option><option value="2-2-1">2-2-1 + keeper</option><option value="3-1-1">3-1-1 + keeper</option></>:<><option value="2-2-2">2-2-2 + keeper</option><option value="3-2-1">3-2-1 + keeper</option><option value="2-3-1">2-3-1 + keeper</option></>}</select></label>
             <button type="button" onClick={resetFormation} disabled={saving} className="app-button app-button-secondary">↺ Opstelling wissen</button>
           </div>
         </div>
