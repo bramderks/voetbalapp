@@ -92,9 +92,9 @@ function dateLabel(date: string) {
   return new Date(y, m - 1, d).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function WedstrijddagPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string; matchId?: string }> }) {
+export default function WedstrijddagPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ view?: string; matchId?: string }> }) {
   const { id } = use(params);
-  const query = use(searchParams);
+  const query = use(searchParams ?? Promise.resolve({}));
   const teamId = Number(id);
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
