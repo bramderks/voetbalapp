@@ -3,9 +3,10 @@
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import TrainingTacticsBoard from "@/components/TrainingTacticsBoard";
+import { buildFairMatchSchedule } from "@/lib/match-schedule";
 
 type Player = { id: number; name: string; strengths: string[]; developmentPoints: string[]; preferredPosition?: string | null; preferredPosition2?: string | null; isStarPlayer?: boolean; skillRating?: number; minMatchMinutes?: number | null; maxMatchMinutes?: number | null };
-type Match = { id: number; date: string; startTime: string; endTime: string; opponent: string | null; teamId: number };
+type Match = { id: number; date: string; startTime: string; endTime: string; opponent: string | null; teamId: number; locked?: boolean };
 type Pair = { incoming: number; outgoing: number };
 type Settings = {
   halves: number; minutesPerHalf: number; onField: number; intervalMinutes: number;
@@ -91,17 +92,18 @@ function dateLabel(date: string) {
   return new Date(y, m - 1, d).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function WedstrijddagPage({ params }: { params: Promise<{ id: string }> }) {
+export default function WedstrijddagPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ view?: string; matchId?: string }> }) {
   const { id } = use(params);
+  const query = use(searchParams ?? Promise.resolve({}));
   const teamId = Number(id);
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [matchId, setMatchId] = useState("");
+  const [matchId, setMatchId] = useState(query.matchId ?? "");
   const [starters, setStarters] = useState<number[]>([]);
   const [substitutes, setSubstitutes] = useState<number[]>([]);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [schedule, setSchedule] = useState<Slot[]>([]);
-  const [activeTab, setActiveTab] = useState<"wissels" | "tactiek" | "advies">("wissels");
+  const [activeTab, setActiveTab] = useState<"wissels" | "tactiek" | "advies">(query.view === "tactiek" ? "tactiek" : query.view === "advies" ? "advies" : "wissels");
   const [keeperPlayerId, setKeeperPlayerId] = useState<number | null>(null);
   const [advice, setAdvice] = useState("");
   const [adviceLoading, setAdviceLoading] = useState(false);
@@ -119,12 +121,17 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       if (!m.ok || !p.ok) throw new Error(matchData?.error ?? playerData?.error ?? "Gegevens konden niet worden geladen.");
       if (!cancelled) {
         setMatches(matchData);
+        if (!matchId) {
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+          const firstOpen = Array.isArray(matchData) ? (matchData.find((item: Match) => !item.locked && item.date.slice(0, 10) >= today) ?? matchData.find((item: Match) => !item.locked)) : null;
+          if (firstOpen) setMatchId(String(firstOpen.id));
+        }
         setPlayers(playerData.map((player: Player) => ({ ...player, strengths: player.strengths ?? [], developmentPoints: player.developmentPoints ?? [] })));
       }
     }).catch(error => { if (!cancelled) setMessage(error instanceof Error ? error.message : "Gegevens laden mislukt."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [teamId]);
+  }, [teamId, matchId]);
 
   useEffect(() => {
     if (!matchId) return;
@@ -146,14 +153,23 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
         setKeeperPlayerId(null);
         setSchedule([]);
       }
+      setSchedule(Array.isArray(data.schedule) ? data.schedule : []);
       setAdvice(data.advice ?? "");
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [matchId, players]);
 
+  useEffect(() => {
+    if (!matchId) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("matchId", matchId);
+    params.set("view", activeTab);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+  }, [matchId, activeTab]);
+
   const absentIds = settings.absentIds ?? [];
   const selectedIds = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)), [starters, substitutes, absentIds]);
-  const selectedPlayers = useMemo(() => players.filter(p => selectedIds.includes(p.id)), [players, selectedIds]);
+  const selectedPlayers = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => Boolean(player)), [players, starters, substitutes, absentIds]);
   const totalMinutes = settings.halves * settings.minutesPerHalf;
   const playerName = (playerId: number) => players.find(p => p.id === playerId)?.name ?? "Onbekend";
   function update<K extends keyof Settings>(key: K, value: Settings[K]) { setSettings(old => ({ ...old, [key]: value })); setSchedule([]); }
@@ -183,22 +199,23 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     update("fixedPairs", [...settings.fixedPairs, { incoming, outgoing }]);
   }
   function generate() {
-    if (starters.length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
-    if (selectedIds.length < settings.onField) { setMessage("Selecteer voldoende spelers."); return; }
+    if (starters.filter(id => !absentIds.includes(id)).length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
+    if (selectedIds.length <= settings.onField) { setMessage("Selecteer minimaal één wisselspeler. Anders kan niet iedereen tijdens de wedstrijd rusten en wisselen."); return; }
     if (substitutes.length > 5 || selectedIds.length > settings.onField + 5) { setMessage("Je kunt maximaal vijf wisselspelers selecteren."); return; }
     if (selectedPlayers.some(p => p.minMatchMinutes != null && p.maxMatchMinutes != null && p.minMatchMinutes > p.maxMatchMinutes)) { setMessage("Controleer de minimale en maximale speeltijd in de spelersprofielen."); return; }
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
     if (!settings.rotateKeeper && settings.keeperIds.length !== 1) { setMessage("Selecteer één vaste keeper voordat je het wisselschema berekent."); return; }
-    if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
-    const result = buildSchedule(selectedPlayers, starters, settings);
+    if (settings.keeperIds.length > 0 && !starters.filter(id => !absentIds.includes(id)).includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
+    const result = buildFairMatchSchedule(selectedPlayers, starters.filter(id => !absentIds.includes(id)), settings) || buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
+    void save(result);
     setMessage("Wisselschema berekend. De uitkomst is reproduceerbaar en gebaseerd op de gekozen instellingen en spelersprofielen.");
   }
-  async function save() {
+  async function save(scheduleToSave: Slot[] = schedule) {
     if (!matchId) { setMessage("Selecteer eerst een wedstrijd."); return; }
     setSaving(true); setMessage("");
     try {
-      const r = await fetch(`/api/match-plan/${matchId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings, schedule, starters, substitutes, keeperPlayerId, advice }) });
+      const r = await fetch(`/api/match-plan/${matchId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings, schedule: scheduleToSave, starters, substitutes, keeperPlayerId, advice }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data?.error ?? "Opslaan mislukt.");
       setMessage("Wedstrijddagplan opgeslagen.");
@@ -276,7 +293,8 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">{selectedPlayers.map(p=><div key={p.id} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--app-background)] p-3 text-sm"><span>{p.name}</span><strong>{plannedMinutes(p.id)} min</strong></div>)}</div><div className="mt-4 space-y-3">{schedule.map((slot,index)=><article key={slot.minute} className="rounded-xl border border-[var(--app-border)] p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{slot.minute===0?"Start":`Minuut ${slot.minute}`}</p><span className="text-xs text-[var(--app-text-muted)]">Keeper: {slot.keeperId?playerName(slot.keeperId):"Niet ingesteld"}</span></div><div className="mt-2 grid gap-2 sm:grid-cols-2"><div><p className="mb-1 text-xs font-bold uppercase text-[var(--app-text-muted)]">Op het veld</p>{selectedPlayers.map(p=><label key={p.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={slot.onField.includes(p.id)} disabled={(!settings.rotateKeeper && settings.keeperIds[0] === p.id) || (p.isStarPlayer && selectedPlayers.filter(x=>x.isStarPlayer).length > 2 && slot.onField.filter(id=>selectedPlayers.find(x=>x.id===id)?.isStarPlayer).length <= 1)} onChange={e=>updateSlot(index,p.id,e.target.checked)}/>{p.name}</label>)}</div><div className="rounded-lg bg-[var(--app-background)] p-3 text-sm"><p><strong>Eruit:</strong> {slot.outgoing.map(playerName).join(", ")||"—"}</p><p className="mt-1"><strong>Erin:</strong> {slot.incoming.map(playerName).join(", ")||"—"}</p></div></div></article>)}</div>
       </section>}
     </>}
-    {activeTab === "tactiek" && matchId && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? settings.keeperIds[0] ?? ""} onChange={e=>{const value=e.target.value?Number(e.target.value):null;setKeeperPlayerId(value);update("keeperIds",value?[value]:[]);}}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section>{(keeperPlayerId ?? settings.keeperIds[0]) ? <TrainingTacticsBoard key={matchId} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId ?? settings.keeperIds[0] ?? null} initialPlayerCount={settings.onField} onPlayerCountChange={changeFieldCount}/> : <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Selecteer eerst één keeper. De opstelling wordt pas daarna getoond zodat er altijd precies één keeper op het veld staat.</p>}</>}
+    {activeTab === "tactiek" && matchId && schedule.length > 0 && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? settings.keeperIds[0] ?? ""} onChange={e=>{const value=e.target.value?Number(e.target.value):null;setKeeperPlayerId(value);update("keeperIds",value?[value]:[]);}}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section>{(keeperPlayerId ?? settings.keeperIds[0]) ? <TrainingTacticsBoard key={`${matchId}-${schedule[0]?.onField.join("-")}`} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId ?? settings.keeperIds[0] ?? null} initialPlayerCount={settings.onField} initialFieldPlayerIds={schedule[0]?.onField ?? starters} onPlayerCountChange={changeFieldCount}/> : <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Selecteer eerst één keeper. De opstelling wordt pas daarna getoond zodat er altijd precies één keeper op het veld staat.</p>}</>}
+    {activeTab === "tactiek" && matchId && schedule.length === 0 && <div className="app-card p-5 text-sm text-amber-800">Stel eerst de basis, wissels, afwezigen en wedstrijdinstellingen in en bereken daarna het wisselschema. De tactiek gebruikt vervolgens precies die selectie.</div>}
     {activeTab === "tactiek" && !matchId && <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Selecteer eerst een wedstrijd om de tactiek te openen.</div>}
     {activeTab === "advies" && <section className="app-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">AI-wedstrijdadvies</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Analyse van spelersprofielen, gekozen opstelling, wisselbeleid en wedstrijdinstellingen.</p></div><button onClick={getAdvice} disabled={adviceLoading || !matchId} className="app-button app-button-primary">{adviceLoading?"Advies maken...":"Genereer AI-advies"}</button></div>{advice?<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--app-background)] p-4 text-sm leading-6">{advice}</div>:<p className="mt-4 text-sm text-[var(--app-text-muted)]">Nog geen advies gegenereerd. Selecteer een wedstrijd en klik op Genereer AI-advies.</p>}<button onClick={save} disabled={!matchId || saving} className="app-button app-button-secondary mt-4">Advies en plan opslaan</button></section>}
   </div></main>;

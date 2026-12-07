@@ -68,11 +68,12 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     };
   }, [activities]);
 
-  const links = [
-    { title: "Trainingen", description: "Planning en aanwezigheid", href: `/trainingen?teamId=${teamId}`, icon: "⚽" },
-    { title: "Wedstrijddag", description: "Tactiek en wisselschema", href: `/team/${teamId}/wedstrijddag`, icon: "🏆" },
-    { title: "Tactiekbord", description: "Opstelling en veldindeling", href: `/team/${teamId}/tactiek`, icon: "📋" },
-    { title: "Wedstrijden", description: "Wedstrijden en registratie", href: `/wedstrijden?teamId=${teamId}`, icon: "📅" },
+  const requiredLinks = [
+    { title: "Wedstrijddag", description: "Wedstrijdinstellingen, wisselbeleid, tactiek en AI-advies", href: `/team/${teamId}/wedstrijddag`, icon: "🏆", primary: true },
+    { title: "Wedstrijden", description: "Eerstvolgende wedstrijd en wedstrijdregistratie", href: `/wedstrijden?teamId=${teamId}`, icon: "📅" },
+    { title: "Trainingen", description: "Eerstvolgende training en aanwezigheid", href: `/trainingen?teamId=${teamId}`, icon: "⚽" },
+  ];
+  const generalLinks = [
     { title: "Spelers", description: "Beheer je team en spelers", href: `/team/${teamId}/spelers`, icon: "👥" },
     { title: "Statistieken", description: "Opkomst, doelpunten en assists", href: `/team/${teamId}/statistieken`, icon: "📊" },
     { title: "Ouders & polls", description: "Ouderaccounts, aanwezigheid en vragen", href: `/team/${teamId}/ouders`, icon: "👨‍👩‍👧‍👦" },
@@ -104,25 +105,24 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
         {error && <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
         <section className="mt-8">
-          <h2 className="mb-4 text-xl font-bold text-[var(--app-text)]">Teamonderdelen</h2>
+          <h2 className="mb-4 text-xl font-bold text-[var(--app-text)]">Benodigd voor het team</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {links.map((item) => <Link key={item.title} href={item.href} className="app-card flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--app-green-light)] text-2xl">{item.icon}</span>
+            {requiredLinks.map((item) => <Link key={item.title} href={item.href} className={`app-card flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-md ${item.primary ? "border-2 border-[var(--app-green)] bg-[var(--app-green-light)] sm:col-span-2" : ""}`}>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl">{item.icon}</span>
               <span className="min-w-0 flex-1"><span className="block font-bold text-[var(--app-text)]">{item.title}</span><span className="mt-1 block text-sm text-[var(--app-text-muted)]">{item.description}</span></span>
               <span className="text-2xl text-[var(--app-green)]">›</span>
             </Link>)}
           </div>
         </section>
-
         <section className="mt-8">
-          <h2 className="mb-4 text-xl font-bold text-[var(--app-text)]">Aankomende activiteiten</h2>
-          {loading ? <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Activiteiten laden...</div> :
-            upcoming.length === 0 ? <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Er staan momenteel geen trainingen of wedstrijden gepland.</div> :
-            <div className="grid gap-3">{upcoming.map((activity) => <Link key={`${activity.type}-${activity.id}`} href={activityHref(activity)} className="app-card flex items-center gap-4 p-4 transition hover:shadow-md">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--app-green-light)] text-xl">{activity.type === "TRAINING" ? "⚽" : "🏆"}</span>
-              <span className="min-w-0 flex-1"><span className="block font-semibold capitalize text-[var(--app-text)]">{dateLabel(activity.date)}</span><span className="mt-1 block text-sm text-[var(--app-text-muted)]">{activityTitle(activity)} · {activity.startTime}–{activity.endTime}</span></span>
-              <span className="text-xl text-[var(--app-green)]">›</span>
-            </Link>)}</div>}
+          <h2 className="mb-4 text-xl font-bold text-[var(--app-text)]">Algemene onderdelen</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {generalLinks.map((item) => <Link key={item.title} href={item.href} className="app-card flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--app-green-light)] text-2xl">{item.icon}</span>
+              <span className="min-w-0 flex-1"><span className="block font-bold text-[var(--app-text)]">{item.title}</span><span className="mt-1 block text-sm text-[var(--app-text-muted)]">{item.description}</span></span>
+              <span className="text-2xl text-[var(--app-green)]">›</span>
+            </Link>)}
+          </div>
         </section>
 
         {!loading && recent.length > 0 && <section className="mt-8">

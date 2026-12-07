@@ -129,12 +129,19 @@ function reconcilePositions(players: Player[], saved: Position[], playerCount: n
 
 
 function presetCoordinates(playerCount: number, preset: string) {
-  const layouts: Record<string, Array<[number, number]>> = {
-    "1-2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
-    "1-2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
-    "1-3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+  const layouts: Record<number, Record<string, Array<[number, number]>>> = {
+    6: {
+      "2-1-2": [[32,72],[68,72],[50,49],[32,25],[68,25]],
+      "2-2-1": [[25,70],[75,70],[25,45],[75,45],[50,22]],
+      "3-1-1": [[20,72],[50,72],[80,72],[50,47],[50,22]],
+    },
+    7: {
+      "2-2-2": [[25,72],[75,72],[25,48],[75,48],[25,24],[75,24]],
+      "3-2-1": [[20,72],[50,72],[80,72],[30,45],[70,45],[50,22]],
+      "2-3-1": [[25,72],[75,72],[20,48],[50,48],[80,48],[50,22]],
+    },
   };
-  if (playerCount === 6 && layouts[preset]) return layouts[preset];
+  if (layouts[playerCount]?.[preset]) return layouts[playerCount][preset];
   const count = playerCount - 1;
   const patterns: Record<number, number[]> = {
     6:[2,1,2], 7:[2,2,2], 8:[3,2,2], 9:[3,3,2], 10:[4,3,2], 11:[4,3,3],
@@ -159,7 +166,7 @@ function applyPreset(players: Player[], playerCount: number, keeperPlayerId: num
   });
 }
 
-export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; onPlayerCountChange?: (count: number) => void }) {
+export default function TrainingTacticsBoard({ activityId, players, activityType = "TRAINING", keeperPlayerId, initialPlayerCount, initialFieldPlayerIds, onPlayerCountChange }: { activityId: number; players: Player[]; activityType?: "TRAINING" | "MATCH"; keeperPlayerId?: number | null; initialPlayerCount?: number; initialFieldPlayerIds?: number[]; onPlayerCountChange?: (count: number) => void }) {
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const benchRef = useRef<HTMLDivElement | null>(null);
   const poolRef = useRef<HTMLDivElement | null>(null);
@@ -186,7 +193,24 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         if (cancelled) return;
         const count = activityType === "MATCH" ? (initialPlayerCount ?? 8) : Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
-        setPositions(reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId));
+        const reconciled = reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId);
+        if (activityType === "MATCH" && initialFieldPlayerIds?.length) {
+          const fieldIds = new Set(initialFieldPlayerIds.slice(0, count));
+          const currentField = reconciled.filter(position => position.zone === "FIELD").sort((a, b) => a.y - b.y || a.x - b.x);
+          const slots = currentField.filter(position => position.playerId !== keeper?.id).map(position => ({ x: position.x, y: position.y }));
+          let slotIndex = 0;
+          let benchIndex = 0;
+          const synced = reconciled.map(position => {
+            if (position.playerId === keeper?.id) return { ...position, zone: "FIELD" as const, x: 50, y: 91, benchSlot: null };
+            if (fieldIds.has(position.playerId)) {
+              const slot = slots[slotIndex++] ?? { x: 50, y: 50 };
+              return { ...position, zone: "FIELD" as const, x: slot.x, y: slot.y, benchSlot: null };
+            }
+            return { ...position, zone: "BENCH" as const, x: 28, y: 50, benchSlot: Math.min(MAX_BENCH, ++benchIndex) };
+          });
+          setPositions(synced);
+          void save(synced, count);
+        } else setPositions(reconciled);
       } catch (error) {
         console.error(error);
         if (!cancelled) {
@@ -201,7 +225,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
     return () => {
       cancelled = true;
     };
-  }, [activityId, players, activityType, keeperPlayerId]);
+  }, [activityId, players, activityType, keeperPlayerId, initialFieldPlayerIds]);
 
   async function save(nextPositions: Position[], nextPlayerCount = playerCount) {
     setSaving(true);
@@ -310,7 +334,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="1-2-1-2">1-2-1-2</option><option value="1-2-2-1">1-2-2-1</option><option value="1-3-1-1">1-3-1-1</option></>:<><option value="1-2-3-1">1-2-3-1</option><option value="1-3-2-1">1-3-2-1</option><option value="1-2-2-2">1-2-2-2</option></>}</select></label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="2-1-2">2-1-2 + keeper</option><option value="2-2-1">2-2-1 + keeper</option><option value="3-1-1">3-1-1 + keeper</option></>:playerCount===7?<><option value="2-2-2">2-2-2 + keeper</option><option value="3-2-1">3-2-1 + keeper</option><option value="2-3-1">2-3-1 + keeper</option></>:<option value="AUTO">Automatisch passend</option>}</select></label>
             <button type="button" onClick={resetFormation} disabled={saving} className="app-button app-button-secondary">↺ Opstelling wissen</button>
           </div>
         </div>

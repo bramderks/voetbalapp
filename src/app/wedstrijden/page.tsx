@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import SwipeToDelete from "@/components/SwipeToDelete";
 
@@ -12,10 +13,19 @@ function formatDate(dateString: string) {
   });
 }
 
-export default async function WedstrijdenPage({ searchParams }: { searchParams: Promise<{ teamId?: string }> }) {
+export default async function WedstrijdenPage({ searchParams }: { searchParams: Promise<{ teamId?: string; overzicht?: string }> }) {
   const params = await searchParams;
   const parsedTeamId = params.teamId ? Number(params.teamId) : undefined;
   const teamId = Number.isInteger(parsedTeamId) && parsedTeamId! > 0 ? parsedTeamId : undefined;
+  if (params.overzicht !== "1") {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+    const nextMatch = await prisma.activity.findFirst({
+      where: { type: "MATCH", locked: false, date: { gte: today }, ...(teamId !== undefined ? { teamId } : {}) },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+      select: { id: true },
+    });
+    if (nextMatch) redirect(`/wedstrijden/${nextMatch.id}`);
+  }
   const wedstrijden = await prisma.activity.findMany({
     where: { type: "MATCH", ...(teamId !== undefined ? { teamId } : {}) },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
