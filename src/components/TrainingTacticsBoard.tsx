@@ -194,7 +194,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
         const count = activityType === "MATCH" ? (initialPlayerCount ?? 8) : Number.isInteger(data.playerCount) ? data.playerCount : 8;
         setPlayerCount(Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count)));
         const reconciled = reconcilePositions(players, Array.isArray(data.positions) ? data.positions : [], count, keeperPlayerId);
-        if (activityType === "MATCH" && initialFieldPlayerIds?.length) {
+        if (activityType === "MATCH" && initialFieldPlayerIds?.length && (!Array.isArray(data.positions) || data.positions.length === 0)) {
           const fieldIds = new Set(initialFieldPlayerIds.slice(0, count));
           const currentField = reconciled.filter(position => position.zone === "FIELD").sort((a, b) => a.y - b.y || a.x - b.x);
           const slots = currentField.filter(position => position.playerId !== keeper?.id).map(position => ({ x: position.x, y: position.y }));
@@ -361,8 +361,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                   key={player.id}
                   type="button"
                   onPointerDown={(event) => beginDrag(event, player.id)}
-                  onPointerMove={moveDrag}
-                  onPointerUp={endDrag}
+                  data-player-id={player.id}
                   className={`absolute z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 select-none items-center justify-center rounded-full border-2 border-white px-1 text-center text-[11px] font-bold leading-tight shadow-lg transition-transform hover:scale-105 active:scale-110 sm:h-16 sm:w-16 sm:text-xs ${isKeeper ? "bg-green-500 text-white" : "bg-black text-white"}`}
                   style={{ left: `${position.x}%`, top: `${position.y}%`, touchAction: "none" }}
                 >
@@ -388,7 +387,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                   return (
                     <div key={slot} className="flex min-h-28 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
                       {player ? (
-                        <button type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} data-player-id={player.id} className="flex h-14 w-14 select-none items-center justify-center rounded-full border-2 border-white bg-black px-1 text-center text-[10px] font-bold leading-tight text-white shadow-md" style={{ touchAction: "none" }}>{player.name}</button>
+                        <button type="button" onPointerDown={(event) => beginDrag(event, player.id)} data-player-id={player.id} className="flex h-14 w-14 select-none items-center justify-center rounded-full border-2 border-white bg-black px-1 text-center text-[10px] font-bold leading-tight text-white shadow-md" style={{ touchAction: "none" }}>{player.name}</button>
                       ) : <span className="text-xs font-semibold text-slate-400">Wissel {slot}</span>}
                     </div>
                   );
@@ -401,7 +400,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
               <p className="mt-1 text-xs text-[var(--app-text-muted)]">Leg een speler op een andere speler om van positie te wisselen.</p>
               <div className="mt-3 space-y-2">
                 {poolPlayers.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-400">Iedereen is ingedeeld.</p> : poolPlayers.map((player) => (
-                  <button key={player.id} type="button" onPointerDown={(event) => beginDrag(event, player.id)} onPointerMove={moveDrag} onPointerUp={endDrag} data-player-id={player.id} className="flex w-full select-none items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm font-semibold shadow-sm active:scale-[0.99]" style={{ touchAction: "none" }}>
+                  <button key={player.id} type="button" onPointerDown={(event) => beginDrag(event, player.id)} data-player-id={player.id} className="flex w-full select-none items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm font-semibold shadow-sm active:scale-[0.99]" style={{ touchAction: "none" }}>
                     <span className="mr-3 h-3 w-3 rounded-full bg-black" />{player.name}
                   </button>
                 ))}
