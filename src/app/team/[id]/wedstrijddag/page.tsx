@@ -121,11 +121,6 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
       if (!m.ok || !p.ok) throw new Error(matchData?.error ?? playerData?.error ?? "Gegevens konden niet worden geladen.");
       if (!cancelled) {
         setMatches(matchData);
-        if (!matchId) {
-          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
-          const firstOpen = Array.isArray(matchData) ? (matchData.find((item: Match) => !item.locked && item.date.slice(0, 10) >= today) ?? matchData.find((item: Match) => !item.locked)) : null;
-          if (firstOpen) setMatchId(String(firstOpen.id));
-        }
         setPlayers(playerData.map((player: Player) => ({ ...player, strengths: player.strengths ?? [], developmentPoints: player.developmentPoints ?? [] })));
       }
     }).catch(error => { if (!cancelled) setMessage(error instanceof Error ? error.message : "Gegevens laden mislukt."); })
@@ -172,6 +167,17 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
   const selectedPlayers = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => Boolean(player)), [players, starters, substitutes, absentIds]);
   const totalMinutes = settings.halves * settings.minutesPerHalf;
   const playerName = (playerId: number) => players.find(p => p.id === playerId)?.name ?? "Onbekend";
+  function selectMatch(value: string) {
+    setMatchId(value);
+    setSettings(initialSettings);
+    setStarters([]);
+    setSubstitutes([]);
+    setKeeperPlayerId(null);
+    setSchedule([]);
+    setAdvice("");
+    setActiveTab("wissels");
+    setMessage("");
+  }
   function update<K extends keyof Settings>(key: K, value: Settings[K]) { setSettings(old => ({ ...old, [key]: value })); setSchedule([]); }
   function setRole(playerId: number, role: "starter" | "sub") {
     setStarters(old => role === "starter" ? [...old.filter(id => id !== playerId), playerId] : old.filter(id => id !== playerId));
@@ -256,7 +262,7 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
     <div className="mb-5"><Link href={`/team/${teamId}`} className="app-button app-button-secondary">← Teamdashboard</Link></div>
     <header className="mb-7"><p className="text-sm font-bold uppercase tracking-widest text-[var(--app-green)]">Wedstrijddag</p><h1 className="mt-2 text-3xl font-bold">Wedstrijdvoorbereiding</h1><p className="mt-2 text-sm text-[var(--app-text-muted)]">Opstelling, wissels, tactiek en wedstrijdadvies op één plek.</p></header>
     {message && <p role="status" className="mb-4 rounded-xl bg-[var(--app-green-light)] p-3 text-sm text-[var(--app-green-dark)]">{message}</p>}
-    <section className="app-card mb-5 p-5"><label className="block text-sm font-bold">Wedstrijd<select className="app-input mt-2" value={matchId} onChange={e => setMatchId(e.target.value)}><option value="">Selecteer wedstrijd</option>{matches.map(m => <option key={m.id} value={m.id}>{dateLabel(m.date)} · {m.opponent ?? "Tegenstander onbekend"}</option>)}</select></label>
+    <section className="app-card mb-5 p-5"><label className="block text-sm font-bold">Wedstrijd<select className="app-input mt-2" value={matchId} onChange={e => selectMatch(e.target.value)}><option value="">Selecteer wedstrijd</option>{matches.map(m => <option key={m.id} value={m.id}>{dateLabel(m.date)} · {m.opponent ?? "Tegenstander onbekend"}</option>)}</select></label>
       {match && <><p className="mt-2 text-xs text-[var(--app-text-muted)]">{match.startTime}–{match.endTime} · {match.opponent ?? "Tegenstander onbekend"}</p><Link href={`/team/${teamId}/wedstrijdanalyse/${match.id}`} className="app-button app-button-secondary mt-3">Tegenstanderanalyse</Link></>}
     </section>
     <nav className="mb-5 flex gap-2 overflow-x-auto border-b border-[var(--app-border)]" aria-label="Wedstrijddag onderdelen">
