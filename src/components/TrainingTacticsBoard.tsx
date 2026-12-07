@@ -198,7 +198,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
               const slot = slots[slotIndex++] ?? { x: 50, y: 50 };
               return { ...position, zone: "FIELD" as const, x: slot.x, y: slot.y, benchSlot: null };
             }
-            return { ...position, zone: "BENCH" as const, x: 28, y: 50, benchSlot: Math.min(MAX_BENCH, slotIndex + 1) };
+            return { ...position, zone: "BENCH" as const, x: 28, y: 50, benchSlot: Math.min(MAX_BENCH, ++benchIndex) };
           });
           setPositions(synced);
           void save(synced, count);
@@ -326,7 +326,7 @@ export default function TrainingTacticsBoard({ activityId, players, activityType
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="2-1-2">2-1-2 + keeper</option><option value="2-2-1">2-2-1 + keeper</option><option value="3-1-1">3-1-1 + keeper</option></>:<><option value="2-2-2">2-2-2 + keeper</option><option value="3-2-1">3-2-1 + keeper</option><option value="2-3-1">2-3-1 + keeper</option></>}</select></label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"><span>Formatie</span><select value={formation} onChange={event=>chooseFormation(event.target.value)} disabled={saving} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-bold"><option value="AUTO">Automatisch</option>{playerCount===6?<><option value="2-1-2">2-1-2 + keeper</option><option value="2-2-1">2-2-1 + keeper</option><option value="3-1-1">3-1-1 + keeper</option></>:playerCount===7?<><option value="2-2-2">2-2-2 + keeper</option><option value="3-2-1">3-2-1 + keeper</option><option value="2-3-1">2-3-1 + keeper</option></>:<option value="AUTO">Automatisch passend</option>}</select></label>
             <button type="button" onClick={resetFormation} disabled={saving} className="app-button app-button-secondary">↺ Opstelling wissen</button>
           </div>
         </div>
