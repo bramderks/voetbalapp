@@ -169,7 +169,7 @@ export default function WedstrijddagPage({ params, searchParams }: { params: Pro
 
   const absentIds = settings.absentIds ?? [];
   const selectedIds = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)), [starters, substitutes, absentIds]);
-  const selectedPlayers = useMemo(() => players.filter(p => selectedIds.includes(p.id)), [players, selectedIds]);
+  const selectedPlayers = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => Boolean(player)), [players, starters, substitutes, absentIds]);
   const totalMinutes = settings.halves * settings.minutesPerHalf;
   const playerName = (playerId: number) => players.find(p => p.id === playerId)?.name ?? "Onbekend";
   function update<K extends keyof Settings>(key: K, value: Settings[K]) { setSettings(old => ({ ...old, [key]: value })); setSchedule([]); }
