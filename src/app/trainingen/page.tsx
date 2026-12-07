@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import SwipeToDelete from "@/components/SwipeToDelete";
 
@@ -25,15 +24,6 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
   const params = await searchParams;
   const parsedTeamId = params.teamId ? Number(params.teamId) : undefined;
   const teamId = Number.isInteger(parsedTeamId) && parsedTeamId! > 0 ? parsedTeamId : undefined;
-  if (params.overzicht !== "1") {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
-    const nextTraining = await prisma.activity.findFirst({
-      where: { type: "TRAINING", locked: false, date: { gte: today }, ...(teamId !== undefined ? { teamId } : {}) },
-      orderBy: [{ date: "asc" }, { startTime: "asc" }],
-      select: { id: true },
-    });
-    if (nextTraining) redirect(`/trainingen/${nextTraining.id}`);
-  }
   const trainingen = await prisma.activity.findMany({
     where: {
       type: "TRAINING",
@@ -51,6 +41,9 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
       team: true,
     },
   });
+
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+  const nextOpenTraining = trainingen.find(training => !training.locked && training.date.slice(0, 10) >= today);
 
   return (
     <main className="app-page">
@@ -98,6 +91,7 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
               {trainingen.map((training) => (
                 <SwipeToDelete key={training.id} activityId={training.id} activityType="TRAINING" locked={training.locked} label="Training">
                 <Link
+                  id={training.id === nextOpenTraining?.id ? "eerstvolgende-training" : undefined}
                   href={`/trainingen/${training.id}`}
                   className="
                     group
