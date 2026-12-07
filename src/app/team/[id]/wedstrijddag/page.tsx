@@ -193,6 +193,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
     const result = buildFairMatchSchedule(selectedPlayers, starters, settings) || buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
+    void save(result);
     setMessage("Wisselschema berekend. De uitkomst is reproduceerbaar en gebaseerd op de gekozen instellingen en spelersprofielen.");
   }
   async function save(scheduleToSave: Slot[] = schedule) {
