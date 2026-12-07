@@ -46,6 +46,12 @@ export function buildFairMatchSchedule(players: MatchPlayer[], starters: number[
         if (!outfield.includes(player.id)) outfield.push(player.id);
       }
     }
+    for (const pair of settings.fixedPairs ?? []) {
+      if (previous.includes(pair.outgoing) && ids.has(pair.incoming) && !outfield.includes(pair.incoming)) {
+        const replaceIndex = outfield.indexOf(pair.outgoing) >= 0 ? outfield.indexOf(pair.outgoing) : outfield.findIndex(id => previous.includes(id));
+        if (replaceIndex >= 0) outfield[replaceIndex] = pair.incoming;
+      }
+    }
     const onField = keeperId ? [keeperId, ...outfield] : outfield;
     const outgoing = previous.filter(id => !onField.includes(id));
     outgoing.forEach(id => rested.add(id));
