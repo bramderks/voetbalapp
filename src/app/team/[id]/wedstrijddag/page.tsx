@@ -6,7 +6,7 @@ import TrainingTacticsBoard from "@/components/TrainingTacticsBoard";
 import { buildFairMatchSchedule } from "@/lib/match-schedule";
 
 type Player = { id: number; name: string; strengths: string[]; developmentPoints: string[]; preferredPosition?: string | null; preferredPosition2?: string | null; isStarPlayer?: boolean; skillRating?: number; minMatchMinutes?: number | null; maxMatchMinutes?: number | null };
-type Match = { id: number; date: string; startTime: string; endTime: string; opponent: string | null; teamId: number };
+type Match = { id: number; date: string; startTime: string; endTime: string; opponent: string | null; teamId: number; locked?: boolean };
 type Pair = { incoming: number; outgoing: number };
 type Settings = {
   halves: number; minutesPerHalf: number; onField: number; intervalMinutes: number;
@@ -97,12 +97,12 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
   const teamId = Number(id);
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [matchId, setMatchId] = useState("");
+  const [matchId, setMatchId] = useState(query.matchId ?? "");
   const [starters, setStarters] = useState<number[]>([]);
   const [substitutes, setSubstitutes] = useState<number[]>([]);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [schedule, setSchedule] = useState<Slot[]>([]);
-  const [activeTab, setActiveTab] = useState<"wissels" | "tactiek" | "advies">("wissels");
+  const [activeTab, setActiveTab] = useState<"wissels" | "tactiek" | "advies">(query.view === "tactiek" ? "tactiek" : query.view === "advies" ? "advies" : "wissels");
   const [keeperPlayerId, setKeeperPlayerId] = useState<number | null>(null);
   const [advice, setAdvice] = useState("");
   const [adviceLoading, setAdviceLoading] = useState(false);
@@ -151,6 +151,14 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [matchId, players]);
+
+  useEffect(() => {
+    if (!matchId) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("matchId", matchId);
+    params.set("view", activeTab);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+  }, [matchId, activeTab]);
 
   const absentIds = settings.absentIds ?? [];
   const selectedIds = useMemo(() => [...starters, ...substitutes].filter(id => !absentIds.includes(id)), [starters, substitutes, absentIds]);
