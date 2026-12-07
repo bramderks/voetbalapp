@@ -1,6 +1,7 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import SwipeToDelete from "@/components/SwipeToDelete";
+import ScrollToAnchor from "@/components/ScrollToAnchor";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function WedstrijdenPage({ searchParams }: { searchParams: 
   return (
     <main className="app-page">
       <div className="app-container max-w-4xl">
+        <ScrollToAnchor targetId={nextOpenMatch ? "eerstvolgende-wedstrijd" : null} />
 
         <section className="mt-10">
           <p className="text-sm font-bold uppercase tracking-widest text-[#16803c]">Teamplanning</p>
