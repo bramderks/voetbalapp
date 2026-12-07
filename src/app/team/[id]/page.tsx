@@ -60,10 +60,9 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     return () => { cancelled = true; };
   }, [teamId]);
 
-  const { upcoming, recent } = useMemo(() => {
+  const { recent } = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     return {
-      upcoming: activities.filter((a) => localDate(a.date) >= today).slice(0, 5),
       recent: activities.filter((a) => localDate(a.date) < today).slice(-3).reverse(),
     };
   }, [activities]);
