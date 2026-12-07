@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import SwipeToDelete from "@/components/SwipeToDelete";
+import ScrollToAnchor from "@/components/ScrollToAnchor";
 
 export const dynamic = "force-dynamic";
 
@@ -17,24 +17,19 @@ export default async function WedstrijdenPage({ searchParams }: { searchParams: 
   const params = await searchParams;
   const parsedTeamId = params.teamId ? Number(params.teamId) : undefined;
   const teamId = Number.isInteger(parsedTeamId) && parsedTeamId! > 0 ? parsedTeamId : undefined;
-  if (params.overzicht !== "1") {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
-    const nextMatch = await prisma.activity.findFirst({
-      where: { type: "MATCH", locked: false, date: { gte: today }, ...(teamId !== undefined ? { teamId } : {}) },
-      orderBy: [{ date: "asc" }, { startTime: "asc" }],
-      select: { id: true },
-    });
-    if (nextMatch) redirect(`/wedstrijden/${nextMatch.id}`);
-  }
   const wedstrijden = await prisma.activity.findMany({
     where: { type: "MATCH", ...(teamId !== undefined ? { teamId } : {}) },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
     include: { team: true },
   });
 
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+  const nextOpenMatch = wedstrijden.find(wedstrijd => !wedstrijd.locked && wedstrijd.date.slice(0, 10) >= today);
+
   return (
     <main className="app-page">
       <div className="app-container max-w-4xl">
+        <ScrollToAnchor targetId={nextOpenMatch ? "eerstvolgende-wedstrijd" : null} />
 
         <section className="mt-10">
           <p className="text-sm font-bold uppercase tracking-widest text-[#16803c]">Teamplanning</p>
@@ -61,7 +56,7 @@ export default async function WedstrijdenPage({ searchParams }: { searchParams: 
 
                 return (
                   <SwipeToDelete key={wedstrijd.id} activityId={wedstrijd.id} activityType="MATCH" locked={wedstrijd.locked} label="Wedstrijd">
-                  <Link href={`/wedstrijden/${wedstrijd.id}`} className="group block rounded-2xl border border-[#e1e7e2] bg-white p-5 shadow-[0_4px_14px_rgba(23,33,27,0.06)] transition hover:-translate-y-0.5 hover:border-[#16803c] hover:shadow-md">
+                  <Link id={wedstrijd.id === nextOpenMatch?.id ? "eerstvolgende-wedstrijd" : undefined} href={`/wedstrijden/${wedstrijd.id}`} className="group block rounded-2xl border border-[#e1e7e2] bg-white p-5 shadow-[0_4px_14px_rgba(23,33,27,0.06)] transition hover:-translate-y-0.5 hover:border-[#16803c] hover:shadow-md">
                     <div className="flex items-center gap-4">
                       <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-2xl transition ${wedstrijd.locked ? "bg-red-50" : "bg-[#e9f7ee] group-hover:bg-[#16803c]"}`}>
                         {wedstrijd.locked ? "🔒" : "⚽"}

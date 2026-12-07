@@ -34,7 +34,7 @@ export function buildFairMatchSchedule(players: MatchPlayer[], starters: number[
       const skill = (b.skillRating ?? 3) - (a.skillRating ?? 3);
       if (settings.priority === "development") return (b.developmentPoints?.length ?? 0) - (a.developmentPoints?.length ?? 0) || am - bm || skill;
       if (settings.priority === "strongest") return skill || am - bm;
-      return am - bm || skill;
+      return am - bm;
     });
 
     let outfield = ordered.slice(0, outfieldCount).map(player => player.id);
