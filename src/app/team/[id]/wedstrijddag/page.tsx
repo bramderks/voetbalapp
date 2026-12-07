@@ -184,14 +184,14 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     update("fixedPairs", [...settings.fixedPairs, { incoming, outgoing }]);
   }
   function generate() {
-    if (starters.length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
+    if (starters.filter(id => !absentIds.includes(id)).length !== settings.onField) { setMessage(`Selecteer precies ${settings.onField} basisspelers.`); return; }
     if (selectedIds.length < settings.onField) { setMessage("Selecteer voldoende spelers."); return; }
     if (substitutes.length > 5 || selectedIds.length > settings.onField + 5) { setMessage("Je kunt maximaal vijf wisselspelers selecteren."); return; }
     if (selectedPlayers.some(p => p.minMatchMinutes != null && p.maxMatchMinutes != null && p.minMatchMinutes > p.maxMatchMinutes)) { setMessage("Controleer de minimale en maximale speeltijd in de spelersprofielen."); return; }
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
     if (!settings.rotateKeeper && settings.keeperIds.length !== 1) { setMessage("Selecteer één vaste keeper voordat je het wisselschema berekent."); return; }
-    if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
-    const result = buildFairMatchSchedule(selectedPlayers, starters, settings) || buildSchedule(selectedPlayers, starters, settings);
+    if (settings.keeperIds.length > 0 && !starters.filter(id => !absentIds.includes(id)).includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
+    const result = buildFairMatchSchedule(selectedPlayers, starters.filter(id => !absentIds.includes(id)), settings) || buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
     void save(result);
     setMessage("Wisselschema berekend. De uitkomst is reproduceerbaar en gebaseerd op de gekozen instellingen en spelersprofielen.");
@@ -279,7 +279,8 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       </section>}
     </>}
     {activeTab === "tactiek" && matchId && schedule.length > 0 && <><section className="app-card mb-4 p-4"><label className="block text-sm font-semibold">Keeper voor deze opstelling<select className="app-input mt-2" value={keeperPlayerId ?? settings.keeperIds[0] ?? ""} onChange={e=>{const value=e.target.value?Number(e.target.value):null;setKeeperPlayerId(value);update("keeperIds",value?[value]:[]);}}><option value="">Geen vaste keeper</option>{selectedPlayers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></section>{(keeperPlayerId ?? settings.keeperIds[0]) ? <TrainingTacticsBoard key={`${matchId}-${schedule[0]?.onField.join("-")}`} activityId={Number(matchId)} activityType="MATCH" players={selectedPlayers} keeperPlayerId={keeperPlayerId ?? settings.keeperIds[0] ?? null} initialPlayerCount={settings.onField} initialFieldPlayerIds={schedule[0]?.onField ?? starters} onPlayerCountChange={changeFieldCount}/> : <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Selecteer eerst één keeper. De opstelling wordt pas daarna getoond zodat er altijd precies één keeper op het veld staat.</p>}</>}
-    {activeTab === "tactiek" && matchId && schedule.length === 0 && <div className="app-card p-5 text-sm text-amber-800">Stel eerst de basis, wissels, afwezigen en wedstrijdinstellingen in en bereken daarna het wisselschema. De tactiek gebruikt vervolgens precies die selectie.</div>}\n    {activeTab === "tactiek" && !matchId && <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Selecteer eerst een wedstrijd om de tactiek te openen.</div>}
+    {activeTab === "tactiek" && matchId && schedule.length === 0 && <div className="app-card p-5 text-sm text-amber-800">Stel eerst de basis, wissels, afwezigen en wedstrijdinstellingen in en bereken daarna het wisselschema. De tactiek gebruikt vervolgens precies die selectie.</div>}
+    {activeTab === "tactiek" && !matchId && <div className="app-card p-5 text-sm text-[var(--app-text-muted)]">Selecteer eerst een wedstrijd om de tactiek te openen.</div>}
     {activeTab === "advies" && <section className="app-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">AI-wedstrijdadvies</h2><p className="mt-1 text-sm text-[var(--app-text-muted)]">Analyse van spelersprofielen, gekozen opstelling, wisselbeleid en wedstrijdinstellingen.</p></div><button onClick={getAdvice} disabled={adviceLoading || !matchId} className="app-button app-button-primary">{adviceLoading?"Advies maken...":"Genereer AI-advies"}</button></div>{advice?<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--app-background)] p-4 text-sm leading-6">{advice}</div>:<p className="mt-4 text-sm text-[var(--app-text-muted)]">Nog geen advies gegenereerd. Selecteer een wedstrijd en klik op Genereer AI-advies.</p>}<button onClick={save} disabled={!matchId || saving} className="app-button app-button-secondary mt-4">Advies en plan opslaan</button></section>}
   </div></main>;
 }
