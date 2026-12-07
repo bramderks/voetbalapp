@@ -191,7 +191,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
     if (settings.rotateKeeper && settings.keeperIds.length < 2) { setMessage("Selecteer minimaal twee keepers om te rouleren."); return; }
     if (!settings.rotateKeeper && settings.keeperIds.length !== 1) { setMessage("Selecteer één vaste keeper voordat je het wisselschema berekent."); return; }
     if (settings.keeperIds.length > 0 && !starters.includes(settings.keeperIds[0])) { setMessage("De eerste keeper moet bij de basisspelers staan."); return; }
-    const result = buildSchedule(selectedPlayers, starters, settings);
+    const result = buildFairMatchSchedule(selectedPlayers, starters, settings) || buildSchedule(selectedPlayers, starters, settings);
     setSchedule(result);
     setMessage("Wisselschema berekend. De uitkomst is reproduceerbaar en gebaseerd op de gekozen instellingen en spelersprofielen.");
   }
