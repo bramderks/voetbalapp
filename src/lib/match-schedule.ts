@@ -7,6 +7,7 @@ export function buildFairMatchSchedule(players: MatchPlayer[], starters: number[
   const ids = new Set(players.map(player => player.id));
   const minutes = new Map(players.map(player => [player.id, 0]));
   const played = new Set<number>();
+  const rested = new Set<number>();
   const result: MatchSlot[] = [];
   let previous: number[] = [];
 
@@ -24,6 +25,9 @@ export function buildFairMatchSchedule(players: MatchPlayer[], starters: number[
       const aUnplayed = played.has(a.id) ? 0 : 1;
       const bUnplayed = played.has(b.id) ? 0 : 1;
       if (aUnplayed !== bUnplayed) return bUnplayed - aUnplayed;
+      const aNeedsRest = previous.includes(a.id) && !rested.has(a.id) ? 1 : 0;
+      const bNeedsRest = previous.includes(b.id) && !rested.has(b.id) ? 1 : 0;
+      if (aNeedsRest !== bNeedsRest) return aNeedsRest - bNeedsRest;
       // Speeltijd blijft leidend; bij een klein verschil krijgt de sterspeler voorrang.
       if (Math.abs(am - bm) > interval) return am - bm;
       if (Boolean(a.isStarPlayer) !== Boolean(b.isStarPlayer)) return Number(Boolean(b.isStarPlayer)) - Number(Boolean(a.isStarPlayer));
@@ -44,6 +48,7 @@ export function buildFairMatchSchedule(players: MatchPlayer[], starters: number[
     }
     const onField = keeperId ? [keeperId, ...outfield] : outfield;
     const outgoing = previous.filter(id => !onField.includes(id));
+    outgoing.forEach(id => rested.add(id));
     const incoming = onField.filter(id => !previous.includes(id));
     result.push({ minute, outgoing, incoming, onField, keeperId });
     const duration = Math.min(interval, total - minute);
