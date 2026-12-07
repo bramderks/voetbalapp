@@ -1,6 +1,7 @@
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import SwipeToDelete from "@/components/SwipeToDelete";
+import ScrollToAnchor from "@/components/ScrollToAnchor";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function TrainingenPage({ searchParams }: { searchParams: P
   return (
     <main className="app-page">
       <div className="app-container max-w-4xl">
+        <ScrollToAnchor targetId={nextOpenTraining ? "eerstvolgende-training" : null} />
 
         {/* HEADER */}
 
