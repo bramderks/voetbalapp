@@ -92,8 +92,9 @@ function dateLabel(date: string) {
   return new Date(y, m - 1, d).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function WedstrijddagPage({ params }: { params: Promise<{ id: string }> }) {
+export default function WedstrijddagPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string; matchId?: string }> }) {
   const { id } = use(params);
+  const query = use(searchParams);
   const teamId = Number(id);
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -120,6 +121,11 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
       if (!m.ok || !p.ok) throw new Error(matchData?.error ?? playerData?.error ?? "Gegevens konden niet worden geladen.");
       if (!cancelled) {
         setMatches(matchData);
+        if (!matchId) {
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(new Date());
+          const firstOpen = matchData.find((item: Match) => !item.locked && item.date.slice(0, 10) >= today) ?? matchData.find((item: Match) => !item.locked);
+          if (firstOpen) setMatchId(String(firstOpen.id));
+        }
         setPlayers(playerData.map((player: Player) => ({ ...player, strengths: player.strengths ?? [], developmentPoints: player.developmentPoints ?? [] })));
       }
     }).catch(error => { if (!cancelled) setMessage(error instanceof Error ? error.message : "Gegevens laden mislukt."); })
@@ -147,6 +153,7 @@ export default function WedstrijddagPage({ params }: { params: Promise<{ id: str
         setKeeperPlayerId(null);
         setSchedule([]);
       }
+      setSchedule(Array.isArray(data.schedule) ? data.schedule : []);
       setAdvice(data.advice ?? "");
     }).catch(() => undefined);
     return () => { cancelled = true; };
